@@ -9,7 +9,7 @@ export type AuditEntry = {
   status: AuditStatus
 }
 
-export const LOGS_API_URL = 'http://localhost:8080/v1/logs'
+export const LOGS_API_URL = 'https://agentguard-b449.onrender.com/v1/logs'
 
 function normalizeStatus(value: unknown): AuditStatus {
   const raw = String(value ?? '').toLowerCase()
