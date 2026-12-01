@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: agentguard-api
+    runtime: docker
+    plan: free
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /
+    envVars:
+      - key: GIN_MODE
+        value: release
