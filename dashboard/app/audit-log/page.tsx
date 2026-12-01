@@ -8,7 +8,7 @@ export default function AuditLogPage() {
     <>
       <PageHeader title="Audit Log" description="Every action attempted by your agents, evaluated against policy." />
       <div className="px-6 py-8 md:px-10">
-        <AuditLogTable enableFilters />
+        <AuditLogTable enableFilters defaultStatusFilter="Blocked" showBlockedBanner />
       </div>
     </>
   )

@@ -71,6 +71,14 @@ def last_user_message(messages):
     return ""
 
 
+def _request_headers() -> dict:
+    """Optional auth header when AGENTGUARD_API_KEY is set."""
+    api_key = os.environ.get("AGENTGUARD_API_KEY", "").strip()
+    if not api_key:
+        return {}
+    return {"X-API-Key": api_key}
+
+
 def evaluate(message: str) -> None:
     """POST the user message to the AgentGuard API.
 
@@ -81,7 +89,12 @@ def evaluate(message: str) -> None:
         "agent_id": os.environ.get("AGENTGUARD_AGENT_ID", DEFAULT_AGENT_ID),
         "tool_name": DEFAULT_TOOL_NAME,
     }
-    response = requests.post(evaluate_url(), json=payload, timeout=30)
+    response = requests.post(
+        evaluate_url(),
+        json=payload,
+        headers=_request_headers(),
+        timeout=30,
+    )
     response.raise_for_status()
     data = response.json()
     if data.get("status") == "blocked":

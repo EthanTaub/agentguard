@@ -5,7 +5,15 @@ services:
     plan: free
     rootDir: api
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /
+    healthCheckPath: /healthz
     envVars:
       - key: GIN_MODE
         value: release
+      # Set in the Render dashboard (or attach a Render Postgres instance).
+      # When unset, the API falls back to SQLite at data/agentguard.db (ephemeral on free disk).
+      - key: DATABASE_URL
+        sync: false
+      - key: AGENTGUARD_API_KEY
+        sync: false
+      - key: WEBHOOK_URL
+        sync: false

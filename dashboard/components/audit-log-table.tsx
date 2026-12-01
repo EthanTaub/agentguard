@@ -16,6 +16,10 @@ type StatusFilter = 'All' | AuditStatus
 type AuditLogTableProps = {
   showViewAll?: boolean
   enableFilters?: boolean
+  /** Initial status filter. Audit log page defaults to Blocked for alert triage. */
+  defaultStatusFilter?: StatusFilter
+  /** Show a banner with the blocked event count when filters are enabled. */
+  showBlockedBanner?: boolean
 }
 
 function SkeletonRow({ index }: { index: number }) {
@@ -57,13 +61,18 @@ function SkeletonRow({ index }: { index: number }) {
 
 const statusFilters: StatusFilter[] = ['All', 'Passed', 'Blocked']
 
-export function AuditLogTable({ showViewAll = false, enableFilters = false }: AuditLogTableProps) {
+export function AuditLogTable({
+  showViewAll = false,
+  enableFilters = false,
+  defaultStatusFilter = 'All',
+  showBlockedBanner = false,
+}: AuditLogTableProps) {
   const [entries, setEntries] = useState<AuditEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paused, setPaused] = useState(false)
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('All')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(defaultStatusFilter)
   const [query, setQuery] = useState('')
   const hasLoadedRef = useRef(false)
   const abortRef = useRef<AbortController | null>(null)
@@ -139,6 +148,28 @@ export function AuditLogTable({ showViewAll = false, enableFilters = false }: Au
   }
 
   return (
+    <div className="flex flex-col gap-3">
+      {showBlockedBanner && blocked > 0 ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3"
+        >
+          <div>
+            <p className="text-sm font-medium text-destructive">
+              {blocked} blocked {blocked === 1 ? 'event' : 'events'}
+            </p>
+            <p className="mt-0.5 text-xs text-destructive/80">
+              Enforce policies denied these agent actions. Review and adjust policies if needed.
+            </p>
+          </div>
+          {enableFilters && statusFilter !== 'Blocked' ? (
+            <Button type="button" variant="outline" size="xs" onClick={() => setStatusFilter('Blocked')}>
+              Show blocked
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
     <section aria-labelledby="audit-log-heading" className="overflow-hidden rounded-lg border border-border bg-card">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-4">
         <div>
@@ -348,5 +379,6 @@ export function AuditLogTable({ showViewAll = false, enableFilters = false }: Au
         </table>
       </div>
     </section>
+    </div>
   )
 }

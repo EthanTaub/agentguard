@@ -1,3 +1,4 @@
+import { ApiKeySettings } from '@/components/api-key-settings'
 import { PageHeader } from '@/components/page-header'
 import { API_BASE_URL } from '@/lib/api'
 
@@ -13,8 +14,6 @@ const settings = [
   { label: 'Policies path', value: `${API_BASE_URL}/v1/policies` },
 ]
 
-const apiKeyConfigured = Boolean(process.env.NEXT_PUBLIC_AGENTGUARD_API_KEY?.trim())
-
 export default function SettingsPage() {
   return (
     <>
@@ -29,19 +28,7 @@ export default function SettingsPage() {
           ))}
         </dl>
 
-        <section className="rounded-lg border border-border bg-card px-5 py-4">
-          <h2 className="text-sm font-medium">API authentication</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Set <code className="font-mono text-foreground">NEXT_PUBLIC_AGENTGUARD_API_KEY</code> in the
-            dashboard environment to match the API&apos;s{' '}
-            <code className="font-mono text-foreground">AGENTGUARD_API_KEY</code>. When present, the
-            dashboard sends it as <code className="font-mono text-foreground">X-API-Key</code> on API
-            requests. No interactive login is required for this MVP.
-          </p>
-          <p className="mt-3 font-mono text-sm">
-            Status: {apiKeyConfigured ? 'configured' : 'not set (open if API key also unset)'}
-          </p>
-        </section>
+        <ApiKeySettings />
       </div>
     </>
   )

@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
+import { ApiKeyGate } from '@/components/api-key-gate'
 import { AppSidebar } from '@/components/app-sidebar'
 import './globals.css'
 
@@ -34,10 +35,12 @@ export default function RootLayout({
   return (
     <html lang="en" className={`dark ${geistSans.variable} ${geistMono.variable}`}>
       <body className="font-sans antialiased">
-        <div className="flex min-h-dvh flex-col md:flex-row">
-          <AppSidebar />
-          <main className="min-w-0 flex-1">{children}</main>
-        </div>
+        <ApiKeyGate>
+          <div className="flex min-h-dvh flex-col md:flex-row">
+            <AppSidebar />
+            <main className="min-w-0 flex-1">{children}</main>
+          </div>
+        </ApiKeyGate>
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>

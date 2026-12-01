@@ -1,0 +1,7 @@
+include README.md
+include pyproject.toml
+include requirements-dev.txt
+include agentguard/py.typed
+recursive-include agentguard *.py
+recursive-include tests *.py
+global-exclude *.py[cod] __pycache__ .pytest_cache

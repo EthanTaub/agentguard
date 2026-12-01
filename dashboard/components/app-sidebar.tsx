@@ -2,13 +2,14 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutGrid, ScrollText, Settings, ShieldCheck, ShieldHalf } from 'lucide-react'
+import { LayoutGrid, ScrollText, Settings, ShieldCheck, ShieldHalf, Tag } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const navItems = [
   { href: '/', label: 'Overview', icon: LayoutGrid },
   { href: '/policies', label: 'Policies', icon: ShieldCheck },
   { href: '/audit-log', label: 'Audit Log', icon: ScrollText },
+  { href: '/pricing', label: 'Pricing', icon: Tag },
   { href: '/settings', label: 'Settings', icon: Settings },
 ]
 
