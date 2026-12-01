@@ -1,3 +1,5 @@
+import { apiHeaders, apiUrl } from '@/lib/api'
+
 export type AuditStatus = 'Passed' | 'Blocked'
 
 export type AuditEntry = {
@@ -9,7 +11,7 @@ export type AuditEntry = {
   status: AuditStatus
 }
 
-export const LOGS_API_URL = 'https://agentguard-b449.onrender.com/v1/logs'
+export const LOGS_API_URL = apiUrl('/v1/logs')
 
 function normalizeStatus(value: unknown): AuditStatus {
   const raw = String(value ?? '').toLowerCase()
@@ -44,7 +46,10 @@ export function parseAuditLogs(data: unknown): AuditEntry[] {
 }
 
 export async function fetchAuditLogs(signal?: AbortSignal): Promise<AuditEntry[]> {
-  const response = await fetch(LOGS_API_URL, { signal })
+  const response = await fetch(apiUrl('/v1/logs'), {
+    signal,
+    headers: apiHeaders(),
+  })
   if (!response.ok) {
     throw new Error(`Failed to load audit logs (${response.status})`)
   }

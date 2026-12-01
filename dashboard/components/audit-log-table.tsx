@@ -1,39 +1,142 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight } from 'lucide-react'
-import { fetchAuditLogs, type AuditEntry } from '@/lib/audit-data'
+import { ArrowUpRight, Pause, Play, RefreshCw, Search } from 'lucide-react'
+import { fetchAuditLogs, type AuditEntry, type AuditStatus } from '@/lib/audit-data'
 import { StatusBadge } from '@/components/status-badge'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
-export function AuditLogTable({ showViewAll = false }: { showViewAll?: boolean }) {
+const POLL_INTERVAL_MS = 10_000
+const SKELETON_ROWS = 6
+
+type StatusFilter = 'All' | AuditStatus
+
+type AuditLogTableProps = {
+  showViewAll?: boolean
+  enableFilters?: boolean
+}
+
+function SkeletonRow({ index }: { index: number }) {
+  return (
+    <tr aria-hidden="true">
+      <td className="px-5 py-3">
+        <div
+          className="h-3 w-36 animate-pulse rounded bg-muted"
+          style={{ animationDelay: `${index * 60}ms` }}
+        />
+      </td>
+      <td className="px-5 py-3">
+        <div
+          className="h-3 w-24 animate-pulse rounded bg-muted"
+          style={{ animationDelay: `${index * 60 + 40}ms` }}
+        />
+      </td>
+      <td className="px-5 py-3">
+        <div className="flex flex-col gap-1.5">
+          <div
+            className="h-3 w-40 animate-pulse rounded bg-muted"
+            style={{ animationDelay: `${index * 60 + 80}ms` }}
+          />
+          <div
+            className="h-2.5 w-56 max-w-full animate-pulse rounded bg-muted/70"
+            style={{ animationDelay: `${index * 60 + 120}ms` }}
+          />
+        </div>
+      </td>
+      <td className="px-5 py-3 text-right">
+        <div
+          className="ml-auto h-5 w-16 animate-pulse rounded-full bg-muted"
+          style={{ animationDelay: `${index * 60 + 100}ms` }}
+        />
+      </td>
+    </tr>
+  )
+}
+
+const statusFilters: StatusFilter[] = ['All', 'Passed', 'Blocked']
+
+export function AuditLogTable({ showViewAll = false, enableFilters = false }: AuditLogTableProps) {
   const [entries, setEntries] = useState<AuditEntry[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [paused, setPaused] = useState(false)
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('All')
+  const [query, setQuery] = useState('')
+  const hasLoadedRef = useRef(false)
+  const abortRef = useRef<AbortController | null>(null)
 
-  useEffect(() => {
+  const load = useCallback(async (opts?: { silent?: boolean }) => {
+    abortRef.current?.abort()
     const controller = new AbortController()
+    abortRef.current = controller
 
-    async function load() {
+    const silent = Boolean(opts?.silent) && hasLoadedRef.current
+    if (silent) {
+      setRefreshing(true)
+    } else {
       setLoading(true)
-      setError(null)
-      try {
-        const logs = await fetchAuditLogs(controller.signal)
-        setEntries(logs)
-      } catch (err) {
-        if (controller.signal.aborted) return
-        setEntries([])
-        setError(err instanceof Error ? err.message : 'Failed to load audit logs')
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
+    }
+    setError(null)
+
+    try {
+      const logs = await fetchAuditLogs(controller.signal)
+      if (controller.signal.aborted) return
+      setEntries(logs)
+      hasLoadedRef.current = true
+    } catch (err) {
+      if (controller.signal.aborted) return
+      if (!hasLoadedRef.current) setEntries([])
+      setError(err instanceof Error ? err.message : 'Failed to load audit logs')
+    } finally {
+      if (!controller.signal.aborted) {
+        setLoading(false)
+        setRefreshing(false)
       }
     }
-
-    load()
-    return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    load()
+    return () => abortRef.current?.abort()
+  }, [load])
+
+  useEffect(() => {
+    if (paused) return
+    const id = window.setInterval(() => {
+      void load({ silent: true })
+    }, POLL_INTERVAL_MS)
+    return () => window.clearInterval(id)
+  }, [load, paused])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return entries.filter((entry) => {
+      if (statusFilter !== 'All' && entry.status !== statusFilter) return false
+      if (!q) return true
+      return (
+        entry.agentId.toLowerCase().includes(q) ||
+        entry.action.toLowerCase().includes(q) ||
+        entry.target.toLowerCase().includes(q)
+      )
+    })
+  }, [entries, query, statusFilter])
+
   const blocked = entries.filter((e) => e.status === 'Blocked').length
+  const showingFiltered = enableFilters && (statusFilter !== 'All' || query.trim().length > 0)
+
+  let subtitle: string
+  if (loading && !hasLoadedRef.current) {
+    subtitle = 'Loading events…'
+  } else if (error && !hasLoadedRef.current) {
+    subtitle = 'Could not load events'
+  } else if (showingFiltered) {
+    subtitle = `${filtered.length} of ${entries.length} events · ${blocked} blocked`
+  } else {
+    subtitle = `${entries.length} most recent events · ${blocked} blocked`
+  }
 
   return (
     <section aria-labelledby="audit-log-heading" className="overflow-hidden rounded-lg border border-border bg-card">
@@ -42,52 +145,184 @@ export function AuditLogTable({ showViewAll = false }: { showViewAll?: boolean }
           <h2 id="audit-log-heading" className="text-sm font-medium">
             Audit Log
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {loading
-              ? 'Loading events…'
-              : error
-                ? error
-                : `${entries.length} most recent events · ${blocked} blocked`}
-          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>
         </div>
-        {showViewAll && (
-          <Link
-            href="/audit-log"
-            className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => setPaused((p) => !p)}
+            aria-pressed={paused}
+            title={paused ? 'Resume auto-refresh' : 'Pause auto-refresh'}
           >
-            View all
-            <ArrowUpRight className="size-3.5" aria-hidden="true" />
-          </Link>
-        )}
+            {paused ? <Play className="size-3" aria-hidden="true" /> : <Pause className="size-3" aria-hidden="true" />}
+            {paused ? 'Resume' : 'Pause'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={() => void load({ silent: hasLoadedRef.current })}
+            disabled={loading || refreshing}
+          >
+            <RefreshCw className={cn('size-3', (loading || refreshing) && 'animate-spin')} aria-hidden="true" />
+            Refresh
+          </Button>
+          {showViewAll && (
+            <Link
+              href="/audit-log"
+              className="inline-flex items-center gap-1 rounded-md border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              View all
+              <ArrowUpRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </header>
+
+      {enableFilters && (
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            role="group"
+            aria-label="Filter by status"
+            className="inline-flex rounded-md border border-border p-0.5"
+          >
+            {statusFilters.map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                className={cn(
+                  'rounded-[calc(var(--radius-md)-2px)] px-2.5 py-1 text-xs transition-colors',
+                  statusFilter === status
+                    ? 'bg-muted text-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                aria-pressed={statusFilter === status}
+              >
+                {status}
+              </button>
+            ))}
+          </div>
+          <label className="relative block min-w-0 flex-1 sm:max-w-xs">
+            <span className="sr-only">Filter by agent, action, or prompt</span>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter agent, action, prompt…"
+              className="h-8 w-full rounded-md border border-border bg-background pr-3 pl-8 text-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            />
+          </label>
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/40 text-left">
-              <th scope="col" className="px-5 py-2.5 font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground">
+              <th
+                scope="col"
+                className="px-5 py-2.5 font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground"
+              >
                 Timestamp
               </th>
-              <th scope="col" className="px-5 py-2.5 font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground">
+              <th
+                scope="col"
+                className="px-5 py-2.5 font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground"
+              >
                 Agent ID
               </th>
-              <th scope="col" className="px-5 py-2.5 font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground">
+              <th
+                scope="col"
+                className="px-5 py-2.5 font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground"
+              >
                 Action Attempted
               </th>
-              <th scope="col" className="px-5 py-2.5 text-right font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground">
+              <th
+                scope="col"
+                className="px-5 py-2.5 text-right font-mono text-[11px] font-normal uppercase tracking-wider text-muted-foreground"
+              >
                 Status
               </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {!loading && !error && entries.length === 0 && (
+            {loading && !hasLoadedRef.current && (
+              <>
+                {Array.from({ length: SKELETON_ROWS }, (_, index) => (
+                  <SkeletonRow key={index} index={index} />
+                ))}
+              </>
+            )}
+
+            {!loading && error && !hasLoadedRef.current && (
               <tr>
-                <td colSpan={4} className="px-5 py-8 text-center text-xs text-muted-foreground">
-                  No audit events yet.
+                <td colSpan={4} className="px-5 py-10 text-center">
+                  <p className="text-sm font-medium">Unable to load audit events</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{error}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-4"
+                    onClick={() => void load()}
+                  >
+                    <RefreshCw className="size-3.5" aria-hidden="true" />
+                    Retry
+                  </Button>
                 </td>
               </tr>
             )}
-            {entries.map((entry) => (
+
+            {!loading && !error && hasLoadedRef.current && filtered.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-5 py-10 text-center">
+                  <p className="text-sm font-medium">
+                    {showingFiltered ? 'No matching events' : 'No audit events yet'}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {showingFiltered
+                      ? 'Try a different status or search term.'
+                      : 'Events will appear here once agents start making requests.'}
+                  </p>
+                  {showingFiltered && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="mt-4"
+                      onClick={() => {
+                        setStatusFilter('All')
+                        setQuery('')
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            )}
+
+            {error && hasLoadedRef.current && (
+              <tr>
+                <td colSpan={4} className="border-b border-border bg-destructive/5 px-5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-destructive">Refresh failed: {error}</p>
+                    <Button type="button" variant="outline" size="xs" onClick={() => void load({ silent: true })}>
+                      Retry
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            )}
+
+            {filtered.map((entry) => (
               <tr key={entry.id} className="transition-colors hover:bg-muted/30">
                 <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-muted-foreground tabular-nums">
                   <time dateTime={entry.timestamp.replace(' ', 'T')}>{entry.timestamp}</time>
@@ -96,7 +331,10 @@ export function AuditLogTable({ showViewAll = false }: { showViewAll?: boolean }
                 <td className="px-5 py-3">
                   <div className="flex flex-col gap-0.5">
                     <code className="font-mono text-xs text-foreground">{entry.action}</code>
-                    <span className="max-w-md truncate font-mono text-[11px] text-muted-foreground" title={entry.target}>
+                    <span
+                      className="max-w-md truncate font-mono text-[11px] text-muted-foreground"
+                      title={entry.target}
+                    >
                       {entry.target}
                     </span>
                   </div>
