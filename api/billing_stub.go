@@ -48,16 +48,18 @@ func handleBillingCheckoutStub(c *gin.Context) {
 	priceID := os.Getenv("STRIPE_PRICE_ID")
 	if priceID == "" {
 		c.JSON(http.StatusServiceUnavailable, gin.H{
-			"error":   "billing_not_configured",
+			"error":   "billing not configured",
+			"code":    CodeServiceUnavailable,
 			"message": "Set STRIPE_PRICE_ID (and STRIPE_SECRET_KEY when implementing Checkout). No secrets are hardcoded.",
 		})
 		return
 	}
 
 	c.JSON(http.StatusNotImplemented, gin.H{
-		"error":            "not_implemented",
-		"message":          "Checkout Session creation is stubbed. Wire the Stripe SDK using STRIPE_SECRET_KEY server-side only.",
-		"stripe_price_id":  "set", // do not echo the raw ID if you prefer; presence only
-		"docs":             "docs/BILLING.md",
+		"error":           "not implemented",
+		"code":            "not_implemented",
+		"message":         "Checkout Session creation is stubbed. Wire the Stripe SDK using STRIPE_SECRET_KEY server-side only.",
+		"stripe_price_id": "set", // do not echo the raw ID if you prefer; presence only
+		"docs":            "docs/BILLING.md",
 	})
 }

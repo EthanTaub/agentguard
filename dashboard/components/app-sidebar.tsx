@@ -17,22 +17,31 @@ export function AppSidebar() {
   const pathname = usePathname()
 
   return (
-    <aside className="sticky top-0 z-20 flex shrink-0 flex-col border-b border-sidebar-border bg-sidebar md:h-dvh md:w-60 md:border-r md:border-b-0">
-      <div className="flex h-14 items-center gap-2.5 px-4 md:px-5">
-        <div className="flex size-7 items-center justify-center rounded-md border border-sidebar-border bg-foreground text-background">
+    <aside className="sticky top-0 z-20 flex shrink-0 flex-col border-b border-sidebar-border bg-sidebar/95 backdrop-blur-md md:h-dvh md:w-60 md:border-r md:border-b-0">
+      <div className="relative flex h-14 items-center gap-2.5 px-4 md:px-5">
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-sidebar-border to-transparent md:hidden"
+          aria-hidden="true"
+        />
+        <div className="flex size-7 items-center justify-center rounded-md bg-foreground text-background shadow-[0_0_0_1px_rgba(255,255,255,0.06)]">
           <ShieldHalf className="size-4" aria-hidden="true" />
         </div>
-        <span className="text-sm font-semibold tracking-tight">AgentGuard</span>
-        <span className="ml-auto rounded border border-sidebar-border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+        <div className="min-w-0">
+          <span className="block text-sm font-semibold tracking-tight">AgentGuard</span>
+          <span className="hidden font-mono text-[10px] text-muted-foreground md:block">
+            Security console
+          </span>
+        </div>
+        <span className="ml-auto rounded border border-sidebar-border bg-sidebar-accent/40 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
           Prod
         </span>
       </div>
 
-      <nav aria-label="Primary" className="px-2 pb-2 md:flex-1 md:px-3 md:pt-2">
-        <p className="hidden px-2 pb-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground md:block">
+      <nav aria-label="Primary" className="px-2 pb-2 md:flex-1 md:px-3 md:pt-3">
+        <p className="hidden px-2 pb-2 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground md:block">
           Workspace
         </p>
-        <ul className="flex gap-1 overflow-x-auto md:flex-col">
+        <ul className="flex gap-1 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
           {navItems.map(({ href, label, icon: Icon }) => {
             const isActive = href === '/' ? pathname === '/' : pathname.startsWith(href)
             return (
@@ -41,13 +50,25 @@ export function AppSidebar() {
                   href={href}
                   aria-current={isActive ? 'page' : undefined}
                   className={cn(
-                    'flex items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-colors',
+                    'group relative flex items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm transition-[color,background-color,transform] duration-150',
                     isActive
                       ? 'bg-sidebar-accent text-sidebar-accent-foreground'
                       : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground',
                   )}
                 >
-                  <Icon className="size-4" aria-hidden="true" />
+                  {isActive ? (
+                    <span
+                      className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand md:left-0"
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <Icon
+                    className={cn(
+                      'size-4 transition-colors',
+                      isActive ? 'text-brand' : 'text-muted-foreground group-hover:text-foreground',
+                    )}
+                    aria-hidden="true"
+                  />
                   {label}
                 </Link>
               </li>
@@ -62,9 +83,11 @@ export function AppSidebar() {
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
             <span className="relative inline-flex size-2 rounded-full bg-success" />
           </span>
-          <span className="text-xs text-muted-foreground">All systems operational</span>
+          <span className="text-xs text-muted-foreground">Gateway online</span>
         </div>
-        <p className="mt-1 font-mono text-[10px] text-muted-foreground/70">gateway v2.14.0 · us-east-1</p>
+        <p className="mt-1 font-mono text-[10px] tracking-wide text-muted-foreground/70">
+          enforce · audit · govern
+        </p>
       </div>
     </aside>
   )

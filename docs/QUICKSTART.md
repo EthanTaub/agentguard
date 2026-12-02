@@ -1,6 +1,12 @@
-# AgentGuard quickstart (< 10 minutes)
+# AgentGuard quickstart
 
-Get from zero to a visible **blocked** audit event using the Python SDK (or curl).
+**Goal:** go from zero to a visible **blocked** audit event in under 10 minutes — SDK or curl.
+
+```text
+install SDK → point at API → pass + block → confirm in /v1/logs or dashboard
+```
+
+---
 
 ## 1. Install the SDK
 
@@ -11,34 +17,61 @@ cd sdk
 pip install -e .
 ```
 
-Or with the optional test extras:
+Optional test extras:
 
 ```bash
 pip install -e ".[dev]"
 ```
 
+Requires **Python 3.9+**.
+
+---
+
 ## 2. Point at an API
 
 | Target | `AGENTGUARD_API_URL` |
 |--------|----------------------|
-| Live Render API | `https://agentguard-b449.onrender.com` (default if unset) |
+| Live Render API | `https://agentguard-b449.onrender.com` (**default** if unset) |
 | Local API | `http://localhost:8080` |
 
 ```bash
 # optional — defaults to the live Render URL
 export AGENTGUARD_API_URL=https://agentguard-b449.onrender.com
 
-# only if the API was started with AGENTGUARD_API_KEY set
+# only if the API enforces keys (org key or AGENTGUARD_API_KEY)
 export AGENTGUARD_API_KEY=your-key
 ```
 
-> **Cold start:** the free-tier Render API may take 30–60+ seconds on the first request after idle.
+> **Cold start:** free-tier Render may take 30–60+ seconds on the first request after idle. Hit [`STATUS.md`](STATUS.md) `/healthz` once before debugging the SDK.
 
-Health check (optional): see [`STATUS.md`](STATUS.md).
+**PowerShell**
 
-## 3. Run a 15-line script
+```powershell
+$env:AGENTGUARD_API_URL = "https://agentguard-b449.onrender.com"
+# $env:AGENTGUARD_API_KEY = "your-key"
+```
 
-Save as `quickstart.py` (or use [`examples/python_basic.py`](../examples/python_basic.py)):
+---
+
+## 3. Run a pass + block
+
+**Fastest (no pip):** from repo root:
+
+```bash
+python examples/pilot_quickstart.py
+```
+
+Partner day-0 kit (email → first blocked log): [`gtm/ONBOARDING_CHECKLIST.md`](gtm/ONBOARDING_CHECKLIST.md).  
+Multi-case demo: [`../examples/demo_evaluate.py`](../examples/demo_evaluate.py).
+
+Or use the SDK example:
+
+```bash
+python ../examples/python_basic.py
+# from repo root: python examples/python_basic.py
+```
+
+Or save as `quickstart.py`:
 
 ```python
 import os
@@ -58,27 +91,41 @@ except AgentGuardSecurityError as err:
 
 ```bash
 python quickstart.py
-# or:
-python examples/python_basic.py
 ```
 
-You should see one `passed` and one `blocked` line. No OpenAI key is required for `evaluate()`.
+You should see one `passed` and one `blocked` line. **No OpenAI key** is required for `evaluate()`.
 
-## 4. Confirm in API / dashboard
+---
 
-**API logs**
+## 4. Confirm the audit trail
+
+### API logs
 
 ```bash
 curl "${AGENTGUARD_API_URL:-https://agentguard-b449.onrender.com}/v1/logs"
 ```
 
-**Dashboard**
+**PowerShell**
 
-```bash
-cd dashboard && pnpm install && pnpm dev
+```powershell
+Invoke-RestMethod "$($env:AGENTGUARD_API_URL)/v1/logs"
+# or:
+Invoke-RestMethod https://agentguard-b449.onrender.com/v1/logs
 ```
 
-Open the Audit Log page and look for `status: blocked` with the jailbreak-style prompt.
+Look for `status: blocked` (or `"blocked"`) on the jailbreak-style prompt.
+
+### Dashboard
+
+```bash
+cd dashboard
+pnpm install
+pnpm dev
+```
+
+Open the Audit Log (usually `http://localhost:3000`) and find the blocked event. Point the console at your API base URL / key in Settings if prompted.
+
+---
 
 ## API-only (no Python)
 
@@ -86,8 +133,68 @@ Open the Audit Log page and look for `status: blocked` with the jailbreak-style 
 bash examples/curl_evaluate.sh
 ```
 
+Or raw curl against evaluate + logs — see [`../api/README.md`](../api/README.md) and [`STATUS.md`](STATUS.md).
+
+---
+
+## Optional: wrap OpenAI
+
+Once evaluate works, guard live completions:
+
+```python
+from openai import OpenAI
+from agentguard import patch_openai
+
+patch_openai()
+client = OpenAI()  # needs OPENAI_API_KEY in the environment
+client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+```
+
+Blocked requests raise `AgentGuardSecurityError` and never reach OpenAI. More patterns: [`../sdk/README.md`](../sdk/README.md).
+
+---
+
+## Local API (optional)
+
+If you want everything on localhost:
+
+```bash
+cd api
+go mod tidy
+go run .
+# listens on :8080 — SQLite by default
+```
+
+```bash
+export AGENTGUARD_API_URL=http://localhost:8080
+python examples/python_basic.py
+```
+
+Details: [`../api/README.md`](../api/README.md) · architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md)
+
+---
+
+## Troubleshooting
+
+| Symptom | What to try |
+|---------|-------------|
+| Hang / timeout on first call | Wait for Render wake-up; `curl …/healthz` ([`STATUS.md`](STATUS.md)) |
+| `401` / auth errors | Set `AGENTGUARD_API_KEY` to match the server (org key or shared legacy key) |
+| Jailbreak prompt **passes** | Policies may differ on a fresh DB — check `GET /v1/policies` and seed/create an enforce rule |
+| Dashboard empty | Wrong API URL, cold start, or key scoped to another org |
+
+---
+
 ## Next steps
 
-- Wrap OpenAI calls with `agentguard.patch_openai()` — see [`sdk/README.md`](../sdk/README.md)
-- Run the API locally — see root [`README.md`](../README.md) and [`api/README.md`](../api/README.md)
-- Check service health — [`STATUS.md`](STATUS.md)
+| Want… | Go to |
+|-------|--------|
+| System design | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
+| Agency / SMB pitch | [`USE_CASES.md`](USE_CASES.md) |
+| 2-week pilot offer | [`PILOT.md`](PILOT.md) |
+| Pricing / Stripe stubs | Dashboard `/pricing` · [`BILLING.md`](BILLING.md) |
+| Terms / Privacy / DPA | [`legal/`](legal/) |
+| Full doc index | [`README.md`](README.md) |

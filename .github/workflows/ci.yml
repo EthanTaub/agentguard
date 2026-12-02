@@ -5,23 +5,41 @@ on:
     branches: [main, master]
   pull_request:
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   api:
-    name: Go API
+    name: Go API (go ${{ matrix.go }})
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: api
+    strategy:
+      fail-fast: false
+      matrix:
+        # Module declares go 1.25; include one older toolchain with GOTOOLCHAIN=auto.
+        go: ["1.22", "1.25"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.22"
+          go-version: ${{ matrix.go }}
+          cache: true
           cache-dependency-path: api/go.sum
       - name: Download modules
         run: go mod download
+        env:
+          GOTOOLCHAIN: auto
+      - name: Vet
+        run: go vet ./...
+        env:
+          GOTOOLCHAIN: auto
       - name: Test
         run: go test ./...
+        env:
+          GOTOOLCHAIN: auto
 
   dashboard:
     name: Dashboard
@@ -38,28 +56,34 @@ jobs:
           cache: pnpm
           cache-dependency-path: dashboard/pnpm-lock.yaml
       - name: Install
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
       - name: Build
         run: pnpm build
 
   sdk:
-    name: Python SDK
+    name: Python SDK (${{ matrix.python }})
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: sdk
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-      - name: Install package
-        run: pip install -e .
-      - name: Test or import check
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            sdk/pyproject.toml
+            sdk/requirements-dev.txt
+      - name: Install package + test deps
         run: |
-          if [ -d tests ] || ls test_*.py *_test.py 2>/dev/null | grep -q .; then
-            pip install pytest
-            pytest -q
-          else
-            python -c "import agentguard; print('agentguard import ok')"
-          fi
+          pip install -e ".[dev]"
+          pip install -r requirements-dev.txt
+      - name: Test
+        run: pytest -q

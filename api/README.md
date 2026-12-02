@@ -68,9 +68,11 @@ Response includes `api_key` once; send it as `X-API-Key` on `/v1/*` routes. Logs
 | `GET /readyz` | Readiness — DB ping succeeds (`{"status":"ready","db":"sqlite\|postgres"}`) |
 | `GET /metrics` | Basic JSON counters: request totals by class, evaluate totals/blocked, active DB driver |
 
-Structured request logs already include `method`, `path`, `status`, `duration`, `request_id`. For production monitoring, scrape `/metrics` or ship request logs to your log aggregator; Render health checks should use `/healthz` (configured in `render.yaml`).
+Structured request logs already include `method`, `path`, `status`, `duration`, `request_id`. For production monitoring, scrape `/metrics` or ship request logs to your log aggregator; Render health checks use `/readyz` (see `render.yaml`).
 
 ## Local run
+
+Copy [`api/.env.example`](.env.example) → `api/.env` (or use the repo-root [`.env.example`](../.env.example) with Compose).
 
 ```bash
 cd api
@@ -87,6 +89,24 @@ go run .
 ```
 
 API listens on `http://localhost:8080` (or `$PORT`).
+
+### Docker Compose (recommended)
+
+From the **repo root**:
+
+```bash
+cp .env.example .env
+docker compose up --build
+# API: http://localhost:8080  (SQLite volume agentguard-data)
+```
+
+Optional Postgres:
+
+```bash
+# in .env:
+# DATABASE_URL=postgres://agentguard:agentguard@postgres:5432/agentguard?sslmode=disable
+docker compose --profile postgres up --build
+```
 
 Smoke checks:
 
@@ -153,7 +173,9 @@ Per-organization webhook URLs are not implemented yet (global `WEBHOOK_URL` only
 
 ## Docker
 
-Build and run from the `api/` directory (matches Render's `rootDir: api`):
+Image highlights: multi-stage build, `CGO_ENABLED=0` + `GOFLAGS=-trimpath`, non-root `agentguard` user, `HEALTHCHECK` on `/healthz`, `/app/data` volume for SQLite.
+
+Build and run from the `api/` directory (matches Render's `rootDir: api`), or prefer Compose above:
 
 ```bash
 cd api
@@ -174,13 +196,20 @@ docker run --rm -p 8080:8080 \
   agentguard-api
 ```
 
-The image is a static Go binary (`CGO_ENABLED=0`) with `ca-certificates` and a `/app/data` volume for SQLite.
+## Deploy (Render)
 
-## Deploy
+Production is defined in the repo root [`render.yaml`](../render.yaml) (Docker runtime, health check `/readyz`). Set secrets in the dashboard: `DATABASE_URL`, `AGENTGUARD_API_KEY`, `CORS_ORIGINS`, `WEBHOOK_URL`, `AGENTGUARD_ADMIN_TOKEN`. Prefer attaching Render Postgres over free-disk SQLite.
 
-Production is defined in the repo root `render.yaml` (Docker runtime). Set `DATABASE_URL` in the Render dashboard (or attach Render Postgres). Live URL:
+Live URL: `https://agentguard-b449.onrender.com`
 
-`https://agentguard-b449.onrender.com`
+### Cold start & paid tier
+
+| Plan | Behavior |
+|------|----------|
+| **Free** | Service sleeps after idle. First request after wake can take **30–60+ seconds**; health checks may fail until the process and DB are up. SQLite on free disk is **ephemeral** (lost on redeploy/restart). |
+| **Paid** (Starter+) | Always-on instance, faster cold paths, persistent disk options, and a proper managed Postgres add-on for durable audit logs / multi-tenant keys. |
+
+Use `/readyz` for load-balancer readiness so traffic waits until the DB ping succeeds. Keep `/healthz` for process liveness (Docker `HEALTHCHECK`).
 
 ## Tests
 

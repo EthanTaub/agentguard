@@ -38,7 +38,7 @@ export default function RootLayout({
         <ApiKeyGate>
           <div className="flex min-h-dvh flex-col md:flex-row">
             <AppSidebar />
-            <main className="min-w-0 flex-1">{children}</main>
+            <main className="min-w-0 flex-1 overflow-x-hidden">{children}</main>
           </div>
         </ApiKeyGate>
         {process.env.NODE_ENV === 'production' && <Analytics />}

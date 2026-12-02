@@ -46,4 +46,6 @@ Invoke-RestMethod https://agentguard-b449.onrender.com/healthz
 ## Related
 
 - Quickstart: [`QUICKSTART.md`](QUICKSTART.md)
+- Architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- Docs index: [`README.md`](README.md)
 - API runbook: [`../api/README.md`](../api/README.md)

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { PageHeader } from '@/components/page-header'
 import { buttonVariants } from '@/components/ui/button'
+import { DOCS_PILOT_URL, DOCS_QUICKSTART_URL } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { Check } from 'lucide-react'
 
@@ -9,25 +10,30 @@ export const metadata = { title: 'Pricing — AgentGuard' }
 const tiers = [
   {
     name: 'Free',
+    badge: 'Pilot',
     price: '$0',
-    period: 'forever',
-    description: 'Community use for side projects and early experiments.',
+    period: 'during pilot',
+    description:
+      'Run a 2-week pilot on one staging bot — evaluate API, default policies, and audit log.',
     features: [
-      'Evaluate API with shared rate limits',
-      'Community support',
+      'Evaluate API for one pilot environment',
+      'Default policy templates (injection / secrets)',
+      'Dashboard access for a small review team',
       'Short audit-log retention',
-      'Default policy templates',
+      'Community / async support',
     ],
-    cta: 'Current plan',
+    cta: 'Start free pilot',
     href: '/settings',
     highlighted: false,
-    note: 'No credit card. Ideal for local and staging smoke tests.',
+    note: 'No credit card. Paste an API key in Settings and follow Quickstart.',
   },
   {
     name: 'Pro',
+    badge: 'After pilot',
     price: '$49',
     period: '/ month',
-    description: 'For teams that need API keys, retention, and a clear upgrade path.',
+    description:
+      'Convert after a successful pilot when you need dedicated keys, retention, and higher limits.',
     features: [
       'Dedicated API keys per workspace',
       'Longer log retention (e.g. 90 days)',
@@ -35,27 +41,29 @@ const tiers = [
       'Email support',
       'Stripe Checkout (when billing is enabled)',
     ],
-    cta: 'Upgrade with Stripe',
+    cta: 'Upgrade after pilot',
     href: '#billing-note',
-    highlighted: true,
+    highlighted: false,
     note: 'Checkout uses STRIPE_PRICE_ID env placeholders — see docs/BILLING.md.',
   },
   {
-    name: 'Business',
+    name: 'Agency Partner',
+    badge: 'Recommended',
     price: 'Custom',
     period: '',
-    description: 'Procurement-ready path for larger orgs after a successful pilot.',
+    description:
+      'For agencies packaging guardrails into client bots — white-label-friendly path after intro.',
     features: [
       'Everything in Pro',
-      'SSO (roadmap)',
-      'Signed DPA (see docs/legal/DPA.md)',
-      'Custom retention & subprocessors list',
-      'Pilot → paid conversion support',
+      'Multi-client pilot → paid conversion support',
+      'Shared success metrics & weekly allow/deny summary',
+      'Signed DPA path (see docs/legal/DPA.md)',
+      'SSO / custom retention (roadmap)',
     ],
-    cta: 'Start a pilot',
-    href: '#pilot-note',
-    highlighted: false,
-    note: 'Use docs/PILOT.md as the one-page offer template.',
+    cta: 'Book intro',
+    href: '#book-intro',
+    highlighted: true,
+    note: 'Start from the one-page offer in docs/PILOT.md — scope, 2 weeks, go/no-go.',
   },
 ] as const
 
@@ -64,9 +72,33 @@ export default function PricingPage() {
     <>
       <PageHeader
         title="Pricing"
-        description="Simple tiers for the AgentGuard MVP — Free, Pro, and Business."
+        description="Pilot first on Free. Convert to Pro or Agency Partner when the metrics clear."
       />
-      <div className="px-6 py-8 md:px-10">
+      <div className="px-4 py-6 sm:px-6 md:px-10 md:py-8">
+        <div className="mb-8 flex flex-col gap-3 rounded-lg border border-border bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium tracking-tight">Agencies shipping client bots</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Drop-in evaluate + audit trail without a six-month platform project. Use the Agency
+              Partner path and the 2-week pilot template.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Link
+              href="/settings"
+              className={cn(buttonVariants({ variant: 'default', size: 'sm' }))}
+            >
+              Start free pilot
+            </Link>
+            <a
+              href="#book-intro"
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+            >
+              Book intro
+            </a>
+          </div>
+        </div>
+
         <div className="grid gap-4 lg:grid-cols-3">
           {tiers.map((tier) => (
             <section
@@ -79,11 +111,9 @@ export default function PricingPage() {
             >
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="text-lg font-semibold tracking-tight">{tier.name}</h2>
-                {tier.highlighted && (
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                    Recommended
-                  </span>
-                )}
+                <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  {tier.badge}
+                </span>
               </div>
               <p className="mt-3 flex items-baseline gap-1">
                 <span className="text-3xl font-semibold tracking-tight">{tier.price}</span>
@@ -117,8 +147,56 @@ export default function PricingPage() {
         </div>
 
         <section
-          id="billing-note"
+          id="book-intro"
           className="mt-10 scroll-mt-8 rounded-lg border border-border bg-card px-5 py-4"
+        >
+          <h2 className="text-sm font-medium">Book an intro / start the pilot</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Fill the one-page offer (
+            <a
+              href={DOCS_PILOT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="text-foreground underline-offset-4 hover:underline"
+            >
+              docs/PILOT.md
+            </a>
+            ): scope, 2-week window, success metrics, go/no-go. Then share API URL + key from{' '}
+            <Link href="/settings" className="text-foreground underline-offset-4 hover:underline">
+              Settings
+            </Link>{' '}
+            (“Share with a pilot partner”). Kickoff is a short call; wrap-up decides Pro or Agency
+            Partner.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a
+              href={DOCS_PILOT_URL}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+            >
+              Open pilot template
+            </a>
+            <a
+              href={DOCS_QUICKSTART_URL}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+            >
+              Quickstart
+            </a>
+            <Link
+              href="/settings"
+              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+            >
+              Get API key setup
+            </Link>
+          </div>
+        </section>
+
+        <section
+          id="billing-note"
+          className="mt-4 scroll-mt-8 rounded-lg border border-border bg-card px-5 py-4"
         >
           <h2 className="text-sm font-medium">Stripe Checkout (stub)</h2>
           <p className="mt-2 text-sm text-muted-foreground">
@@ -128,20 +206,6 @@ export default function PricingPage() {
             <code className="font-mono text-foreground">STRIPE_SECRET_KEY</code> in environment
             variables. Never commit secret keys. Details:{' '}
             <code className="font-mono text-foreground">docs/BILLING.md</code>.
-          </p>
-        </section>
-
-        <section
-          id="pilot-note"
-          className="mt-4 scroll-mt-8 rounded-lg border border-border bg-card px-5 py-4"
-        >
-          <h2 className="text-sm font-medium">Business pilots</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Send the one-page offer in <code className="font-mono text-foreground">docs/PILOT.md</code>{' '}
-            (scope, 2-week window, success metrics). Legal templates live under{' '}
-            <code className="font-mono text-foreground">docs/legal/</code>. Under-18 founders should
-            involve a parent/guardian for real contracts — see{' '}
-            <code className="font-mono text-foreground">docs/FOUNDERS.md</code>.
           </p>
         </section>
       </div>

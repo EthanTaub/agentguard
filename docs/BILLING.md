@@ -10,11 +10,11 @@ AgentGuard’s paid tiers (Pro / Business) are intended to use **Stripe Checkout
 
 | Tier | Intended monetization | Notes |
 |------|----------------------|--------|
-| **Free** | $0 | Community / limited retention |
-| **Pro** | Monthly subscription | API keys + longer log retention |
-| **Business** | Custom / annual | SSO + DPA later; sales-assisted |
+| **Free** | $0 during pilot | Pilot-friendly; start from dashboard Pricing CTA → Settings |
+| **Pro** | Monthly subscription (dashboard lists **$49/mo**) | After pilot — API keys + longer log retention |
+| **Agency Partner** (Business) | Custom / annual | Agency ICP; SSO + DPA later — start with [`PILOT.md`](PILOT.md) |
 
-Exact dollar amounts live on the dashboard Pricing page and in Stripe Products — keep them in sync manually until you automate.
+Exact dollar amounts live on the dashboard **Pricing** page (`/pricing`) and in Stripe Products — keep them in sync manually until you automate. Audience framing: [`USE_CASES.md`](USE_CASES.md).
 
 ---
 

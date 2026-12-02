@@ -98,3 +98,7 @@ We may update this policy by posting a new version with a revised “Last update
 
 **privacy@agentguard.example**  
 AgentGuard, Inc. (placeholder address)
+
+---
+
+**Related (non-contractual):** Terms [`TERMS.md`](TERMS.md) · DPA [`DPA.md`](DPA.md) · billing / plan notes [`../BILLING.md`](../BILLING.md) · pilot data expectations [`../PILOT.md`](../PILOT.md)

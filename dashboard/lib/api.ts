@@ -88,6 +88,12 @@ export function apiHeaders(init?: HeadersInit): Headers {
 
 export const POLICIES_API_URL = apiUrl('/v1/policies')
 export const LOGS_API_URL = apiUrl('/v1/logs')
+export const STATS_API_URL = apiUrl('/v1/stats')
+export const METRICS_API_URL = apiUrl('/metrics')
+export const DOCS_QUICKSTART_URL =
+  'https://github.com/EthanTaub/agentguard/blob/main/docs/QUICKSTART.md'
+export const DOCS_API_URL =
+  'https://github.com/EthanTaub/agentguard/blob/main/api/README.md'
 
 export type PolicyMode = 'Enforce' | 'Monitor'
 export type PolicySeverity = 'low' | 'medium' | 'high' | 'critical'
@@ -111,6 +117,31 @@ export type CreatePolicyInput = {
   patterns?: string[]
   severity?: PolicySeverity
   priority?: number
+}
+
+/** Partial fields for PATCH /v1/policies/:id */
+export type UpdatePolicyInput = {
+  name?: string
+  scope?: string
+  mode?: PolicyMode
+  keywords?: string[]
+  patterns?: string[]
+  severity?: PolicySeverity
+  priority?: number
+}
+
+export type StatsSource = 'stats' | 'metrics' | 'logs'
+
+export type GatewayStats = {
+  interceptions: number
+  blocked: number
+  activePolicies: number
+  evaluateTotal?: number
+  evaluateBlocked?: number
+  source: StatsSource
+  /** 12-bucket activity series derived from audit timestamps when available. */
+  interceptionSeries: number[]
+  blockedSeries: number[]
 }
 
 function normalizeMode(value: unknown): PolicyMode {
@@ -205,5 +236,65 @@ export async function deletePolicy(id: string): Promise<void> {
   })
   if (!response.ok) {
     throw new Error(`Failed to delete policy (${response.status})`)
+  }
+}
+
+export async function updatePolicy(id: string, input: UpdatePolicyInput): Promise<Policy> {
+  const response = await fetch(apiUrl(`/v1/policies/${encodeURIComponent(id)}`), {
+    method: 'PATCH',
+    headers: apiHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) {
+    let detail = `Failed to update policy (${response.status})`
+    try {
+      const body = (await response.json()) as { error?: string }
+      if (body?.error) detail = body.error
+    } catch {
+      /* ignore */
+    }
+    throw new Error(detail)
+  }
+  const raw = (await response.json()) as Record<string, unknown>
+  return normalizePolicy(raw, 0)
+}
+
+/** Probe API reachability (healthz). Does not require an API key. */
+export async function probeApiHealth(signal?: AbortSignal): Promise<{
+  ok: boolean
+  status?: number
+  latencyMs: number
+}> {
+  const started = performance.now()
+  try {
+    const response = await fetch(apiUrl('/healthz'), {
+      signal,
+      headers: { Accept: 'application/json' },
+    })
+    return {
+      ok: response.ok,
+      status: response.status,
+      latencyMs: Math.round(performance.now() - started),
+    }
+  } catch {
+    return { ok: false, latencyMs: Math.round(performance.now() - started) }
+  }
+}
+
+/** Lightweight JSON GET that returns null on failure (for optional endpoints). */
+export async function tryFetchJson(
+  url: string,
+  signal?: AbortSignal,
+  withAuth = true,
+): Promise<unknown | null> {
+  try {
+    const response = await fetch(url, {
+      signal,
+      headers: withAuth ? apiHeaders() : { Accept: 'application/json' },
+    })
+    if (!response.ok) return null
+    return await response.json()
+  } catch {
+    return null
   }
 }

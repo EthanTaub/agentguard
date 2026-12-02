@@ -59,6 +59,7 @@ func main() {
 		{
 			protected.POST("/evaluate", handleEvaluate)
 			protected.GET("/logs", handleLogs)
+			protected.GET("/stats", handleStats)
 			protected.GET("/policies", handleListPolicies)
 			protected.POST("/policies", handleCreatePolicy)
 			protected.PATCH("/policies/:id", handleUpdatePolicy)
@@ -84,6 +85,7 @@ func handleReadiness(c *gin.Context) {
 		c.JSON(http.StatusServiceUnavailable, gin.H{
 			"status": "not_ready",
 			"error":  err.Error(),
+			"code":   CodeServiceUnavailable,
 		})
 		return
 	}

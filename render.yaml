@@ -1,3 +1,10 @@
+# Render Blueprint — AgentGuard API
+# Docs: https://render.com/docs/blueprint-spec
+#
+# Free tier spins down after idle time; first request after cold start can take
+# 30–60+ seconds. For always-on + persistent disk / managed Postgres, upgrade
+# the web service (and optionally attach a Postgres database) in the dashboard.
+
 services:
   - type: web
     name: agentguard-api
@@ -5,15 +12,35 @@ services:
     plan: free
     rootDir: api
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /healthz
+    # Prefer readiness (DB reachable) over bare liveness for traffic routing.
+    healthCheckPath: /readyz
     envVars:
       - key: GIN_MODE
         value: release
-      # Set in the Render dashboard (or attach a Render Postgres instance).
-      # When unset, the API falls back to SQLite at data/agentguard.db (ephemeral on free disk).
+      - key: PORT
+        value: "8080"
+
+      # --- Set these in the Render dashboard (sync: false = secret / manual) ---
+
+      # Postgres DSN, or leave unset to use SQLite at data/agentguard.db
+      # (ephemeral on free disk). Prefer attaching a Render Postgres instance.
       - key: DATABASE_URL
         sync: false
+
+      # Legacy shared API key when the org key table is empty. Prefer hashed
+      # org keys created via POST /v1/admin/api-keys.
       - key: AGENTGUARD_API_KEY
         sync: false
+
+      # Comma-separated dashboard / client origins (e.g. https://app.example.com).
+      # Defaults to * if unset.
+      - key: CORS_ORIGINS
+        sync: false
+
+      # Optional HTTPS endpoint; API POSTs JSON on every blocked /v1/evaluate.
       - key: WEBHOOK_URL
+        sync: false
+
+      # Required for POST /v1/admin/api-keys (X-Admin-Token or Bearer).
+      - key: AGENTGUARD_ADMIN_TOKEN
         sync: false

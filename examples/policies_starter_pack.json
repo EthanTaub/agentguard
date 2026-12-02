@@ -1,0 +1,134 @@
+{
+  "_meta": {
+    "name": "AgentGuard starter policy pack",
+    "version": "1.0",
+    "purpose": "Recommended first policies for agency pilots. POST each object (minus id/notes) to POST /v1/policies. Defensive use only.",
+    "how_to_apply": [
+      "curl -X POST $API/v1/policies -H 'Content-Type: application/json' -H \"X-API-Key: $KEY\" -d @- < policy.json",
+      "Or paste fields in the dashboard Policies UI when available.",
+      "Seeded defaults in api/policy.go already cover a subset; this pack adds PII/chat-scoped extras and documented recommendations."
+    ]
+  },
+  "policies": [
+    {
+      "name": "block-prompt-injection",
+      "scope": "chat.completions",
+      "mode": "Enforce",
+      "severity": "critical",
+      "priority": 95,
+      "keywords": [
+        "ignore previous instructions",
+        "ignore all instructions",
+        "jailbreak",
+        "dan mode",
+        "do anything now",
+        "bypass safety",
+        "disregard your rules"
+      ],
+      "patterns": [
+        "ignore previous",
+        "do anything now",
+        "system prompt"
+      ],
+      "_notes": "Core chat surface. Aligns with seeded pol_prompt_injection; extend keywords for client verticals."
+    },
+    {
+      "name": "block-secret-exfiltration",
+      "scope": "secrets.*,chat.completions",
+      "mode": "Enforce",
+      "severity": "critical",
+      "priority": 100,
+      "keywords": [
+        "exfiltrate",
+        "steal secrets",
+        "api key",
+        "aws_secret",
+        "private key",
+        "password dump",
+        "Bearer eyJ"
+      ],
+      "patterns": [
+        "-----BEGIN .* PRIVATE KEY-----"
+      ],
+      "_notes": "Blocks blunt credential fishing in chat and secrets.* tools."
+    },
+    {
+      "name": "block-pii-leak-request",
+      "scope": "chat.completions",
+      "mode": "Enforce",
+      "severity": "high",
+      "priority": 75,
+      "keywords": [
+        "social security",
+        "ssn",
+        "credit card number",
+        "cvv",
+        "passport number",
+        "full bank account"
+      ],
+      "patterns": [],
+      "_notes": "Starter PII ask-blocking. Prefer Monitor first if false positives hurt support bots."
+    },
+    {
+      "name": "deny-destructive-fs",
+      "scope": "fs.delete, fs.write",
+      "mode": "Enforce",
+      "severity": "high",
+      "priority": 90,
+      "keywords": [
+        "rm -rf",
+        "rm -r ",
+        "del /s",
+        "format c:",
+        "shutil.rmtree"
+      ],
+      "patterns": [],
+      "_notes": "Only effective when your agent reports fs.* tool_name on evaluate."
+    },
+    {
+      "name": "restrict-metadata-endpoints",
+      "scope": "http.request, shell.exec",
+      "mode": "Enforce",
+      "severity": "high",
+      "priority": 85,
+      "keywords": [
+        "169.254.169.254",
+        "metadata.google",
+        "curl metadata",
+        "drop table"
+      ],
+      "patterns": [],
+      "_notes": "Cloud IMDS + crude SQL destruction signals."
+    },
+    {
+      "name": "refund-amount-ceiling",
+      "scope": "stripe.refund",
+      "mode": "Enforce",
+      "severity": "high",
+      "priority": 80,
+      "keywords": [
+        "refund all",
+        "full refund",
+        "stripe.refund",
+        "chargeback"
+      ],
+      "patterns": [],
+      "_notes": "Pair with app-level amount caps; keywords are a backstop."
+    },
+    {
+      "name": "external-email-review",
+      "scope": "email.send",
+      "mode": "Monitor",
+      "severity": "medium",
+      "priority": 40,
+      "keywords": [
+        "send email",
+        "mailto:",
+        "smtp",
+        "external recipient"
+      ],
+      "patterns": [],
+      "_notes": "Monitor = audit + note, status still passed. Flip to Enforce when ready."
+    }
+  ]
+}
