@@ -74,3 +74,7 @@ These Terms are governed by the laws of the State of Delaware, USA, excluding co
 ## 14. Contact
 
 Questions about these Terms: **legal@agentguard.example**
+
+---
+
+**Related (non-contractual):** marketing tiers on the dashboard Pricing page · [`../BILLING.md`](../BILLING.md) · pilot offer template [`../PILOT.md`](../PILOT.md) · Privacy [`PRIVACY.md`](PRIVACY.md) · DPA [`DPA.md`](DPA.md)

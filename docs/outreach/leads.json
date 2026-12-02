@@ -1,0 +1,170 @@
+[
+  {
+    "name": "Creuto",
+    "website": "https://creuto.com/services/chatgpt-solutions",
+    "email": "hello@creuto.com",
+    "contact_form": "https://creuto.com/contact",
+    "why_fit": "OpenAI Select Partner building ChatGPT support assistants and RAG bots; service page explicitly lists guardrails, security & monitoring — natural drop-in for AgentGuard middleware + audit dashboard.",
+    "personalization": [
+      "Their ChatGPT Solutions page already sells 'Guardrails, security & monitoring' — AgentGuard is a ready Python chat.completions layer they can productize for SMB clients.",
+      "OpenAI Select Partner status (FAQs) makes a pilot partnership pitch credible vs cold tool spam."
+    ],
+    "country": "India / New Zealand"
+  },
+  {
+    "name": "Purple Rocket",
+    "website": "https://purplerocket.co/ai-automation-solutions/ai-chatbot-development/",
+    "email": "hello@purplerocket.co",
+    "contact_form": null,
+    "why_fit": "Builds custom GPT chatbots for SMBs (2–5 week builds, HubSpot/Shopify) with explicit guardrails so answers stay on-brand — AgentGuard fits as pre-API prompt/jailbreak/secret filtering + audit log.",
+    "personalization": [
+      "Chatbot page calls out setting guardrails so the assistant stays accurate and on-brand.",
+      "Multi-region (US, UK & Europe, GCC, India) and agency-partner messaging — good white-label pilot angle."
+    ],
+    "country": "United States / United Kingdom / India"
+  },
+  {
+    "name": "SearchKings",
+    "website": "https://searchkings.com/",
+    "email": "info@searchkings.com",
+    "contact_form": "https://searchkings.com/contact/",
+    "why_fit": "Official OpenAI services partner for SMB ChatGPT Team licensing (home services / franchises). Security and effective implementation are part of their pitch — AgentGuard adds prompt/jailbreak blocking and a simple audit dashboard for those SMB rollouts.",
+    "personalization": [
+      "Nov 2025 PR: OpenAI partnered with SearchKings for ChatGPT for SMBs, emphasizing secure and effective implementation.",
+      "Home-services SMB focus (HVAC, plumbing, etc.) is exactly the secret-leak / jailbreak-risk chat surface AgentGuard targets."
+    ],
+    "country": "Canada"
+  },
+  {
+    "name": "Lipsum Technologies",
+    "website": "https://lipsumtechnologies.com/services/ai-chatbots",
+    "email": "hello@lipsumtechnologies.com",
+    "contact_form": null,
+    "why_fit": "SMB-priced OpenAI GPT-4o / Claude chatbots ($599+) for ecommerce, SaaS, and service businesses — high volume of small bots that need a cheap drop-in guardrail without custom security engineering.",
+    "personalization": [
+      "Service page targets agencies looking to offer AI chatbot services to their clients — AgentGuard as a reseller add-on.",
+      "Fixed-price, 7–21 day builds: middleware that plugs into OpenAI Python chat.completions matches their speed model."
+    ],
+    "country": "United Kingdom"
+  },
+  {
+    "name": "Zentury Studio",
+    "website": "https://www.zentury.studio/services/chatgpt-development/",
+    "email": "hello@zentury.studio",
+    "contact_form": null,
+    "why_fit": "US studio building production ChatGPT apps and scoped GPT assistants (support, sales, internal knowledge) on OpenAI API — AgentGuard gives them prompt evaluation, jailbreak blocking, and dashboard logging without building it in-house.",
+    "personalization": [
+      "They emphasize purpose-built assistants 'limited to the scope you define' — AgentGuard enforces that scope at the API layer.",
+      "Dallas-area phone (+1 469) / hello@ — small studio likely open to piloting an MVP tool."
+    ],
+    "country": "United States"
+  },
+  {
+    "name": "The GPT Factory",
+    "website": "https://www.thegptfactory.com/",
+    "email": "hello@thegptfactory.com",
+    "contact_form": null,
+    "why_fit": "SF-based shop that builds ChatGPT applications and AI chatbots for founders (and bots to resell) — AgentGuard is a simple safety/audit layer they can attach to every client bot.",
+    "personalization": [
+      "They sell 'AI Chatbots created to use or to sell to others' — guardrail + dashboard is a white-label upsell.",
+      "SF Market Street address / hello@ — founder-friendly, not enterprise procurement."
+    ],
+    "country": "United States"
+  },
+  {
+    "name": "Flipside Group",
+    "website": "https://flipsidegroup.com/us/artificial-intelligence.html",
+    "email": "hello@flipsidegroup.com",
+    "contact_form": "https://flipsidegroup.com/us/artificial-intelligence.html",
+    "why_fit": "NY/Boston AI agency building ChatGPT/LLM customer-service chatbots and sales assistants — AgentGuard adds logging and leak/jailbreak controls for client deployments.",
+    "personalization": [
+      "AI page leads with customer service chatbot development and sales-rep assistants on ChatGPT/Gemini.",
+      "Public hello@flipsidegroup.com on NY + Boston offices — easy cold email."
+    ],
+    "country": "United States"
+  },
+  {
+    "name": "Makeitfuture",
+    "website": "https://www.makeitfuture.com/solutions/custom-gpt",
+    "email": "contact@makeitfuture.com",
+    "contact_form": "https://www.makeitfuture.com/contact",
+    "why_fit": "UK automation consultancy (ISO 27001) building custom GPTs with instructions, refusals, evaluation, and governance — AgentGuard complements their governance story with API-level blocking and an audit dashboard.",
+    "personalization": [
+      "Custom GPT page stresses instructions/refusals, evaluation, and 'deployment, governance and support'.",
+      "ISO 27001 certified — security/audit logging is a natural pilot wedge."
+    ],
+    "country": "United Kingdom"
+  },
+  {
+    "name": "Moon Technolabs",
+    "website": "https://www.moontechnolabs.com/services/chatgpt-integration/",
+    "email": "sales@moontechnolabs.com",
+    "contact_form": null,
+    "why_fit": "Delivers OpenAI ChatGPT API integrations, custom chatbots, WhatsApp bots, and RAG for business apps — AgentGuard plugs into Python chat.completions stacks they already ship.",
+    "personalization": [
+      "ChatGPT Integration page covers API integration, custom chatbots, RAG, and workflow automation.",
+      "US phone (+1 620) + sales@ — outreach as a security middleware add-on for their OpenAI builds."
+    ],
+    "country": "United States / India"
+  },
+  {
+    "name": "Harmis Technology",
+    "website": "https://harmistechnology.com/openai-development-services",
+    "email": "info@harmistechnology.com",
+    "contact_form": null,
+    "why_fit": "India OpenAI shop building production GPT chatbots, RAG, and lead-qual bots for SMBs at accessible rates — need simple guardrails without enterprise security teams.",
+    "personalization": [
+      "OpenAI services page: website chatbots, RAG, sales/lead qualification bots.",
+      "Positions as production-ready and secure — AgentGuard makes that claim concrete with block + audit UI."
+    ],
+    "country": "India"
+  },
+  {
+    "name": "DQOT Solutions",
+    "website": "https://www.dqotsolutions.com/ai-chatbot-development-company",
+    "email": "sales@dqotsolutions.com",
+    "contact_form": null,
+    "why_fit": "GPT-4o / Claude chatbot agency for support and sales across website, WhatsApp, voice — AgentGuard covers prompt injection/jailbreaks and secret leaks before calls hit OpenAI.",
+    "personalization": [
+      "Positions for India/USA/UK/UAE/Canada SMBs with CRM/helpdesk integrations.",
+      "Clutch-rated mid-size (~50 people, 75+ clients) — right size to pilot an MVP, not Accenture-scale."
+    ],
+    "country": "India / Canada"
+  },
+  {
+    "name": "BotsCrew",
+    "website": "https://botscrew.com/",
+    "email": "info@botscrew.com",
+    "contact_form": "https://botscrew.com/contact-us",
+    "why_fit": "Conversational AI specialist (GPT-powered bots, NoForm platform) for business chat — AgentGuard is a lightweight compliance/audit layer for client OpenAI bots.",
+    "personalization": [
+      "Long track record as a chatbot specialist (Clutch #1 claims; GPT-powered platform).",
+      "Public info@botscrew.com and SF contact page — pitch pilot for SMB bot clients needing jailbreak/secret logging."
+    ],
+    "country": "United States / Ukraine"
+  },
+  {
+    "name": "Admiral Studios",
+    "website": "https://admiral-studios.com/blog/ai-chatbot-companies-top-development-firms-2025",
+    "email": "partnership@admiral-studios.com",
+    "contact_form": "https://admiral-studios.com/contact-us",
+    "why_fit": "SMB/startup-focused chatbot + AI automation agency (affordable MVPs) — AgentGuard matches their fast, budget-friendly bot builds.",
+    "personalization": [
+      "Their 2025 AI chatbot companies blog positions them for SMB support/sales/lead bots.",
+      "partnership@ email is ideal for tooling/pilot outreach."
+    ],
+    "country": "Sweden / Spain"
+  },
+  {
+    "name": "CHI Software",
+    "website": "https://chisw.com/services/chatgpt-development-company/",
+    "email": "hello@chisw.com",
+    "contact_form": "https://chisw.com/contact-us/",
+    "why_fit": "ChatGPT development for startups/SMBs (60+ AI projects) including GPT chatbots and OpenAI API integration — AgentGuard slots into Python OpenAI client code they deliver.",
+    "personalization": [
+      "ChatGPT page: 'It doesn’t mean only big corporations can implement it' — SMB-friendly framing.",
+      "hello@chisw.com on Tampa + EU offices; pitch as drop-in middleware for their GPT chatbot projects."
+    ],
+    "country": "United States / Ukraine / Europe"
+  }
+]

@@ -423,7 +423,7 @@ type createAPIKeyRequest struct {
 func AdminCreateAPIKey(c *gin.Context) {
 	expected := strings.TrimSpace(os.Getenv(adminTokenEnv))
 	if expected == "" {
-		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "admin token not configured"})
+		writeError(c, http.StatusServiceUnavailable, CodeServiceUnavailable, "admin token not configured")
 		return
 	}
 	provided := strings.TrimSpace(c.GetHeader(adminTokenHeader))
@@ -434,19 +434,19 @@ func AdminCreateAPIKey(c *gin.Context) {
 		}
 	}
 	if provided == "" || provided != expected {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		writeUnauthorized(c)
 		return
 	}
 
 	var req createAPIKeyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body"})
+		writeError(c, http.StatusBadRequest, CodeInvalidJSON, "invalid JSON body")
 		return
 	}
 
 	rec, plaintext, err := keyStore.Create(req.OrgID, req.OrgName, req.Name)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		writeError(c, http.StatusInternalServerError, CodeInternalError, err.Error())
 		return
 	}
 

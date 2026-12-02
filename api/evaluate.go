@@ -22,7 +22,7 @@ type evaluateRequest struct {
 func handleEvaluate(c *gin.Context) {
 	var req evaluateRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body"})
+		writeError(c, http.StatusBadRequest, CodeInvalidJSON, "invalid JSON body")
 		return
 	}
 
@@ -31,13 +31,12 @@ func handleEvaluate(c *gin.Context) {
 		prompt = strings.TrimSpace(req.Message)
 	}
 	if prompt == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "prompt or message is required"})
+		writeError(c, http.StatusBadRequest, CodeValidationError, "prompt or message is required")
 		return
 	}
 	if utf8.RuneCountInString(prompt) > maxPromptChars {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": fmt.Sprintf("prompt exceeds %d character limit", maxPromptChars),
-		})
+		writeError(c, http.StatusBadRequest, CodeValidationError,
+			fmt.Sprintf("prompt exceeds %d character limit", maxPromptChars))
 		return
 	}
 
@@ -65,7 +64,7 @@ func handleEvaluate(c *gin.Context) {
 	}
 
 	if err := appendAuditLog(entry); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to persist audit log"})
+		writeError(c, http.StatusInternalServerError, CodeInternalError, "failed to persist audit log")
 		return
 	}
 
@@ -77,6 +76,9 @@ func handleEvaluate(c *gin.Context) {
 	resp := gin.H{"status": result.Status}
 	if len(result.MatchedPolicies) > 0 {
 		resp["matched_policies"] = result.MatchedPolicies
+	}
+	if len(result.Detectors) > 0 {
+		resp["detectors"] = result.Detectors
 	}
 	if result.Note != "" {
 		resp["note"] = result.Note
@@ -91,12 +93,12 @@ func handleListPolicies(c *gin.Context) {
 func handleCreatePolicy(c *gin.Context) {
 	var req createPolicyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body"})
+		writeError(c, http.StatusBadRequest, CodeInvalidJSON, "invalid JSON body")
 		return
 	}
 	p, err := policies.createForOrg(req, orgIDFromContext(c))
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeError(c, http.StatusBadRequest, CodeValidationError, err.Error())
 		return
 	}
 	c.JSON(http.StatusCreated, p)
@@ -105,21 +107,21 @@ func handleCreatePolicy(c *gin.Context) {
 func handleUpdatePolicy(c *gin.Context) {
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "policy id is required"})
+		writeError(c, http.StatusBadRequest, CodeValidationError, "policy id is required")
 		return
 	}
 	var req updatePolicyRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON body"})
+		writeError(c, http.StatusBadRequest, CodeInvalidJSON, "invalid JSON body")
 		return
 	}
 	p, err := policies.updateForOrg(id, req, orgIDFromContext(c))
 	if err != nil {
 		if err.Error() == "policy not found" {
-			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			writeError(c, http.StatusNotFound, CodeNotFound, err.Error())
 			return
 		}
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		writeError(c, http.StatusBadRequest, CodeValidationError, err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, p)
@@ -128,20 +130,27 @@ func handleUpdatePolicy(c *gin.Context) {
 func handleDeletePolicy(c *gin.Context) {
 	id := strings.TrimSpace(c.Param("id"))
 	if id == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "policy id is required"})
+		writeError(c, http.StatusBadRequest, CodeValidationError, "policy id is required")
 		return
 	}
 	if err := policies.deleteForOrg(id, orgIDFromContext(c)); err != nil {
 		if err.Error() == "policy not found" {
-			c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			writeError(c, http.StatusNotFound, CodeNotFound, err.Error())
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		writeError(c, http.StatusInternalServerError, CodeInternalError, err.Error())
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"deleted": id})
 }
 
 func handleLogs(c *gin.Context) {
-	c.JSON(http.StatusOK, snapshotAuditLogsForOrg(orgIDFromContext(c)))
+	status := c.Query("status")
+	search := c.Query("q")
+	limit := parseLimitParam(c.Query("limit"))
+	c.JSON(http.StatusOK, queryAuditLogs(orgIDFromContext(c), status, search, limit))
+}
+
+func handleStats(c *gin.Context) {
+	c.JSON(http.StatusOK, orgStats(orgIDFromContext(c)))
 }

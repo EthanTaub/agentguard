@@ -40,7 +40,7 @@ func RateLimit() gin.HandlerFunc {
 		mu.Unlock()
 
 		if over {
-			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{"error": "rate limit exceeded"})
+			abortError(c, http.StatusTooManyRequests, CodeRateLimitExceeded, "rate limit exceeded")
 			return
 		}
 		c.Next()

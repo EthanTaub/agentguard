@@ -46,10 +46,46 @@ Authenticated requests attach `org_id` to Gin context. `GET /v1/logs` and policy
 - Prompt/log retention and redaction are not enforced here
 - No mTLS or IP allowlists
 
-## Operational checklist
+## Production deployment checklist
 
-1. Set `AGENTGUARD_ADMIN_TOKEN` and mint per-customer keys; avoid relying on open/dev mode.
-2. Prefer emptying / not setting `AGENTGUARD_API_KEY` once the key table is populated.
-3. Set `CORS_ORIGINS` to the dashboard origin(s) in production.
-4. Run with `GIN_MODE=release` and a managed DB (`DATABASE_URL`) when multi-tenant.
-5. Treat dashboard `NEXT_PUBLIC_AGENTGUARD_API_KEY` as public to the browser; prefer per-user localStorage keys for demos only.
+Use this before exposing a non-demo instance to customers. Do **not** weaken auth to make demos easier — run open/dev mode only on localhost.
+
+### Must do
+
+1. **Close open/dev mode** — set `AGENTGUARD_ADMIN_TOKEN` (long random secret); mint per-customer keys via `POST /v1/admin/api-keys`. Confirm unauthenticated `/v1/evaluate` and `/v1/logs` return `401`.
+2. **Prefer org keys over legacy master** — once the key table has rows, leave `AGENTGUARD_API_KEY` unset (or empty). Do not share one master key across customers.
+3. **Lock CORS** — set `CORS_ORIGINS` to exact dashboard origin(s), e.g. `https://app.example.com`. Do not ship production with `*`.
+4. **Release mode + managed DB** — `GIN_MODE=release` and `DATABASE_URL` (Postgres). Avoid SQLite on multi-tenant hosts.
+5. **Secrets in the platform vault** — store admin token, DB URL, and webhook URL in the host secret store (Render / cloud env), not in git or client bundles.
+6. **Dashboard key hygiene** — treat `NEXT_PUBLIC_AGENTGUARD_API_KEY` as browser-visible. Prefer operator-entered keys in localStorage for demos only; never embed a production org key in a public frontend build.
+
+### Should do
+
+7. **TLS only** — terminate HTTPS at the edge; redirect HTTP. No plaintext API on the public internet.
+8. **Webhook caution** — if `WEBHOOK_URL` is set, assume blocked prompts (possibly sensitive) leave your boundary; use an HTTPS endpoint you control.
+9. **Backup & retention** — schedule DB backups; define how long audit prompts are kept and who can export them.
+10. **Smoke auth after deploy** — health (`/healthz`, `/readyz`), then evaluate with a valid key (expect `200`) and without (expect `401`).
+11. **Policy baseline** — load the starter pack in `examples/policies_starter_pack.json` (or confirm seeded defaults), then tune per customer; keep Enforce rules for injection/secrets.
+
+### Nice to have / follow-ups
+
+12. Key rotation runbook (revoke old row, mint new, update SDK env).
+13. Shared rate limiting across replicas (Redis or edge).
+14. Log redaction for known secret shapes before persistence.
+15. IP allowlists or private networking for admin mint.
+
+## Operational quick reference
+
+```bash
+# Mint an org key (admin token required)
+curl -X POST https://YOUR_HOST/v1/admin/api-keys \
+  -H "X-Admin-Token: $AGENTGUARD_ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"org_name":"Acme","name":"dashboard"}'
+
+# Verify auth is required
+curl -sS -o /dev/null -w "%{http_code}\n" https://YOUR_HOST/v1/logs
+# expect 401 when keys are configured
+```
+
+Defensive evaluate fixtures (pass/block demos): `examples/demo_evaluate.py` and `examples/attack_prompts.md`.

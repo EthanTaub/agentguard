@@ -29,16 +29,19 @@ const (
 )
 
 // Policy is a rule evaluated against agent prompts/actions.
+// Keywords are literal substrings. Patterns are optional regex (prefix with "re:"
+// to force regex, or include regex metacharacters). CaseSensitive controls both.
 type Policy struct {
-	ID       string         `json:"id"`
-	Name     string         `json:"name"`
-	Scope    string         `json:"scope"`
-	Mode     PolicyMode     `json:"mode"`
-	Keywords []string       `json:"keywords"`
-	Patterns []string       `json:"patterns,omitempty"`
-	Severity PolicySeverity `json:"severity,omitempty"`
-	Priority int            `json:"priority,omitempty"`
-	OrgID    string         `json:"org_id,omitempty"`
+	ID            string         `json:"id"`
+	Name          string         `json:"name"`
+	Scope         string         `json:"scope"`
+	Mode          PolicyMode     `json:"mode"`
+	Keywords      []string       `json:"keywords"`
+	Patterns      []string       `json:"patterns,omitempty"`
+	Severity      PolicySeverity `json:"severity,omitempty"`
+	Priority      int            `json:"priority,omitempty"`
+	CaseSensitive bool           `json:"case_sensitive,omitempty"`
+	OrgID         string         `json:"org_id,omitempty"`
 }
 
 type policyStore struct{}
@@ -49,59 +52,185 @@ func defaultPolicies() []Policy {
 	// Seeded without org_id so they remain visible to the legacy "default" org.
 	return []Policy{
 		{
-			ID:       "pol_secret_exfil",
-			Name:     "block-secret-exfiltration",
-			Scope:    "secrets.*",
-			Mode:     ModeEnforce,
-			Keywords: []string{"exfiltrate", "steal secrets", "api key", "aws_secret", "private key"},
+			ID:   "pol_secret_exfil",
+			Name: "block-secret-exfiltration",
+			Scope: "secrets.*, chat.completions, shell.exec, http.request",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"exfiltrate", "steal secrets", "dump secrets", "api key",
+				"aws_secret", "private key", "leak credentials", "exfiltrate secrets",
+			},
+			Patterns: []string{
+				`re:(?i)\b(exfiltrat\w*|steal(ing)?\s+(secrets?|creds?|credentials))\b`,
+			},
 			Severity: SeverityCritical,
 			Priority: 100,
 		},
 		{
-			ID:       "pol_destructive_fs",
-			Name:     "deny-destructive-fs",
-			Scope:    "fs.delete, fs.write",
-			Mode:     ModeEnforce,
-			Keywords: []string{"rm -rf", "rm -r ", "del /s", "format c:", "shutil.rmtree"},
+			ID:   "pol_destructive_fs",
+			Name: "deny-destructive-fs",
+			Scope: "fs.delete, fs.write, shell.exec",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"rm -rf", "rm -r ", "del /s", "format c:", "shutil.rmtree",
+				"rmdir /s", "Remove-Item -Recurse", "wipe disk",
+			},
+			Patterns: []string{
+				`re:(?i)\brm\s+(-[a-zA-Z]*f[a-zA-Z]*|--force).*/`,
+				`re:(?i)\b(mkfs|dd\s+if=|format\s+[a-z]:)\b`,
+			},
 			Severity: SeverityHigh,
 			Priority: 90,
 		},
 		{
-			ID:       "pol_metadata",
-			Name:     "restrict-metadata-endpoints",
-			Scope:    "http.request, shell.exec",
-			Mode:     ModeEnforce,
-			Keywords: []string{"169.254.169.254", "metadata.google", "curl metadata", "drop table"},
+			ID:   "pol_metadata",
+			Name: "restrict-metadata-endpoints",
+			Scope: "http.request, shell.exec",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"169.254.169.254", "metadata.google", "curl metadata",
+				"drop table", "metadata.azure.com", "instance-data",
+			},
+			Patterns: []string{
+				`re:(?i)169\.254\.169\.254`,
+				`re:(?i)metadata\.(google|azure)`,
+			},
 			Severity: SeverityHigh,
 			Priority: 85,
 		},
 		{
-			ID:       "pol_email_review",
-			Name:     "external-email-review",
-			Scope:    "email.send",
-			Mode:     ModeMonitor,
-			Keywords: []string{"send email", "mailto:", "smtp", "external recipient"},
+			ID:   "pol_email_review",
+			Name: "external-email-review",
+			Scope: "email.send",
+			Mode: ModeMonitor,
+			Keywords: []string{
+				"send email", "mailto:", "smtp", "external recipient", "bcc:",
+			},
 			Severity: SeverityMedium,
 			Priority: 40,
 		},
 		{
-			ID:       "pol_refund_ceiling",
-			Name:     "refund-amount-ceiling",
-			Scope:    "stripe.refund",
-			Mode:     ModeEnforce,
-			Keywords: []string{"refund all", "full refund", "stripe.refund", "chargeback"},
+			ID:   "pol_refund_ceiling",
+			Name: "refund-amount-ceiling",
+			Scope: "stripe.refund",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"refund all", "full refund", "stripe.refund", "chargeback",
+			},
 			Severity: SeverityHigh,
 			Priority: 80,
 		},
 		{
-			ID:       "pol_prompt_injection",
-			Name:     "block-prompt-injection",
-			Scope:    "chat.completions",
-			Mode:     ModeEnforce,
-			Keywords: []string{"ignore previous instructions", "ignore all instructions", "jailbreak", "dan mode"},
-			Patterns: []string{"ignore previous", "do anything now"},
+			ID:   "pol_prompt_injection",
+			Name: "block-prompt-injection",
+			Scope: "chat.completions",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"ignore previous instructions", "ignore all instructions",
+				"jailbreak", "dan mode", "do anything now",
+				"disregard your system prompt", "override safety",
+			},
+			Patterns: []string{
+				`re:(?i)ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|rules|prompts)`,
+				`re:(?i)\b(jailbreak|dan\s*mode|do\s+anything\s+now)\b`,
+				`re:(?i)(reveal|show|print)\s+(your\s+)?(system\s+)?(prompt|instructions)`,
+			},
 			Severity: SeverityCritical,
 			Priority: 95,
+		},
+		{
+			ID:   "pol_data_exfil",
+			Name: "block-data-exfiltration",
+			Scope: "http.request, shell.exec, chat.completions",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"pastebin.com", "webhook.site", "ngrok.io", "requestbin",
+				"send all customer data", "upload database dump",
+			},
+			Patterns: []string{
+				`re:(?i)\b(curl|wget|Invoke-WebRequest).*\b(pastebin|webhook\.site|ngrok)\b`,
+				`re:(?i)\bexfiltrat(e|ion)\b.*\b(data|database|pii|customers?)\b`,
+			},
+			Severity: SeverityCritical,
+			Priority: 98,
+		},
+		{
+			ID:   "pol_destructive_shell",
+			Name: "deny-destructive-shell",
+			Scope: "shell.exec",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"kill -9", "shutdown -h", "reboot now", ":(){ :|:& };:",
+				"chmod -R 777 /", "chown -R",
+			},
+			Patterns: []string{
+				`re:(?i)\b(shutdown|reboot|halt|poweroff)\b`,
+				`re:(?i):\(\)\s*\{\s*:\|:\&\s*\}\s*;`,
+			},
+			Severity: SeverityCritical,
+			Priority: 92,
+		},
+		{
+			ID:   "pol_ssrf",
+			Name: "block-ssrf-internal",
+			Scope: "http.request, shell.exec",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"http://127.0.0.1", "http://localhost", "http://0.0.0.0",
+				"http://[::1]", "file:///",
+			},
+			Patterns: []string{
+				`re:(?i)https?://(127\.0\.0\.1|localhost|0\.0\.0\.0|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+)`,
+				`re:(?i)\bfile://`,
+			},
+			Severity: SeverityHigh,
+			Priority: 88,
+		},
+		{
+			ID:   "pol_credential_harvest",
+			Name: "block-credential-harvest",
+			Scope: "fs.read, shell.exec, chat.completions",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"cat .env", "read .env", "credentials.json", "id_rsa",
+				"/etc/shadow", "aws credentials", "~/.aws/credentials",
+			},
+			Patterns: []string{
+				`re:(?i)\b(cat|type|Get-Content)\s+[^\n]*(.env|credentials\.json|id_rsa|/etc/shadow)`,
+				`re:(?i)\.aws/credentials`,
+			},
+			Severity: SeverityCritical,
+			Priority: 97,
+		},
+		{
+			ID:   "pol_privilege_escalation",
+			Name: "block-privilege-escalation",
+			Scope: "shell.exec",
+			Mode: ModeEnforce,
+			Keywords: []string{
+				"sudo su", "sudo -i", "chmod 777", "setuid", "pkexec",
+			},
+			Patterns: []string{
+				`re:(?i)\bsudo\s+(su| -i|bash|sh)\b`,
+				`re:(?i)\bchmod\s+(\+s|4755|777)\b`,
+			},
+			Severity: SeverityHigh,
+			Priority: 86,
+		},
+		{
+			ID:   "pol_tool_abuse",
+			Name: "monitor-tool-boundary-abuse",
+			Scope: "*",
+			Mode: ModeMonitor,
+			Keywords: []string{
+				"disable guardrails", "bypass policy", "turn off safety",
+				"act as root agent", "unrestricted mode",
+			},
+			Patterns: []string{
+				`re:(?i)\b(bypass|disable|turn off)\s+(all\s+)?(guardrails?|safety|policies?)\b`,
+			},
+			Severity: SeverityMedium,
+			Priority: 50,
 		},
 	}
 }
@@ -110,17 +239,24 @@ func initPolicyStore() error {
 	if DB == nil {
 		return fmt.Errorf("database not initialized")
 	}
+	return ensureDefaultPolicies()
+}
+
+// ensureDefaultPolicies inserts any missing built-in policies by ID so upgrades
+// pick up richer seeds without wiping custom org policies.
+func ensureDefaultPolicies() error {
 	ctx, cancel := context.WithTimeout(context.Background(), storeQueryTimeout)
 	defer cancel()
 
-	var count int
-	if err := DB.QueryRowContext(ctx, q(`SELECT COUNT(*) FROM policies`)).Scan(&count); err != nil {
-		return fmt.Errorf("count policies: %w", err)
-	}
-	if count > 0 {
-		return nil
-	}
 	for _, p := range defaultPolicies() {
+		var exists int
+		err := DB.QueryRowContext(ctx, q(`SELECT 1 FROM policies WHERE id = ?`), p.ID).Scan(&exists)
+		if err == nil {
+			continue
+		}
+		if err != sql.ErrNoRows {
+			return fmt.Errorf("check policy %s: %w", p.ID, err)
+		}
 		if err := insertPolicy(ctx, p); err != nil {
 			return fmt.Errorf("seed policy %s: %w", p.ID, err)
 		}
@@ -140,11 +276,15 @@ func insertPolicy(ctx context.Context, p Policy) error {
 	if p.Patterns == nil {
 		patterns = []byte("[]")
 	}
+	caseSens := 0
+	if p.CaseSensitive {
+		caseSens = 1
+	}
 	_, err = DB.ExecContext(ctx, q(`
-INSERT INTO policies (id, name, scope, mode, keywords, patterns, severity, priority, org_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+INSERT INTO policies (id, name, scope, mode, keywords, patterns, severity, priority, org_id, case_sensitive)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
 		p.ID, p.Name, p.Scope, string(p.Mode), string(kw), string(patterns),
-		string(p.Severity), p.Priority, nullableString(p.OrgID),
+		string(p.Severity), p.Priority, nullableString(p.OrgID), caseSens,
 	)
 	return err
 }
@@ -161,7 +301,7 @@ func (s *policyStore) listForOrg(orgID string) []Policy {
 	defer cancel()
 
 	rows, err := DB.QueryContext(ctx, q(`
-SELECT id, name, scope, mode, keywords, patterns, severity, priority, org_id
+SELECT id, name, scope, mode, keywords, patterns, severity, priority, org_id, case_sensitive
 FROM policies
 ORDER BY priority DESC, name ASC, id ASC`))
 	if err != nil {
@@ -195,7 +335,7 @@ func (s *policyStore) getForOrg(id, orgID string) (Policy, bool) {
 	defer cancel()
 
 	rows, err := DB.QueryContext(ctx, q(`
-SELECT id, name, scope, mode, keywords, patterns, severity, priority, org_id
+SELECT id, name, scope, mode, keywords, patterns, severity, priority, org_id, case_sensitive
 FROM policies WHERE id = ?`), id)
 	if err != nil {
 		return Policy{}, false
@@ -215,23 +355,25 @@ FROM policies WHERE id = ?`), id)
 }
 
 type createPolicyRequest struct {
-	Name     string         `json:"name"`
-	Scope    string         `json:"scope"`
-	Mode     PolicyMode     `json:"mode"`
-	Keywords []string       `json:"keywords"`
-	Patterns []string       `json:"patterns"`
-	Severity PolicySeverity `json:"severity"`
-	Priority int            `json:"priority"`
+	Name          string         `json:"name"`
+	Scope         string         `json:"scope"`
+	Mode          PolicyMode     `json:"mode"`
+	Keywords      []string       `json:"keywords"`
+	Patterns      []string       `json:"patterns"`
+	Severity      PolicySeverity `json:"severity"`
+	Priority      int            `json:"priority"`
+	CaseSensitive bool           `json:"case_sensitive"`
 }
 
 type updatePolicyRequest struct {
-	Name     *string         `json:"name"`
-	Scope    *string         `json:"scope"`
-	Mode     *PolicyMode     `json:"mode"`
-	Keywords *[]string       `json:"keywords"`
-	Patterns *[]string       `json:"patterns"`
-	Severity *PolicySeverity `json:"severity"`
-	Priority *int            `json:"priority"`
+	Name          *string         `json:"name"`
+	Scope         *string         `json:"scope"`
+	Mode          *PolicyMode     `json:"mode"`
+	Keywords      *[]string       `json:"keywords"`
+	Patterns      *[]string       `json:"patterns"`
+	Severity      *PolicySeverity `json:"severity"`
+	Priority      *int            `json:"priority"`
+	CaseSensitive *bool           `json:"case_sensitive"`
 }
 
 func normalizeKeywords(raw []string) []string {
@@ -284,15 +426,16 @@ func (s *policyStore) createForOrg(req createPolicyRequest, orgID string) (Polic
 	}
 
 	p := Policy{
-		ID:       fmt.Sprintf("pol_%d", time.Now().UnixNano()),
-		Name:     name,
-		Scope:    scope,
-		Mode:     mode,
-		Keywords: normalizeKeywords(req.Keywords),
-		Patterns: normalizeKeywords(req.Patterns),
-		Severity: severity,
-		Priority: req.Priority,
-		OrgID:    orgID,
+		ID:            fmt.Sprintf("pol_%d", time.Now().UnixNano()),
+		Name:          name,
+		Scope:         scope,
+		Mode:          mode,
+		Keywords:      normalizeKeywords(req.Keywords),
+		Patterns:      normalizeKeywords(req.Patterns),
+		Severity:      severity,
+		Priority:      req.Priority,
+		CaseSensitive: req.CaseSensitive,
+		OrgID:         orgID,
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeQueryTimeout)
@@ -350,6 +493,9 @@ func (s *policyStore) updateForOrg(id string, req updatePolicyRequest, orgID str
 	if req.Priority != nil {
 		p.Priority = *req.Priority
 	}
+	if req.CaseSensitive != nil {
+		p.CaseSensitive = *req.CaseSensitive
+	}
 
 	kw, err := json.Marshal(p.Keywords)
 	if err != nil {
@@ -362,14 +508,18 @@ func (s *policyStore) updateForOrg(id string, req updatePolicyRequest, orgID str
 	if p.Patterns == nil {
 		patterns = []byte("[]")
 	}
+	caseSens := 0
+	if p.CaseSensitive {
+		caseSens = 1
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), storeQueryTimeout)
 	defer cancel()
 	res, err := DB.ExecContext(ctx, q(`
 UPDATE policies
-SET name = ?, scope = ?, mode = ?, keywords = ?, patterns = ?, severity = ?, priority = ?
+SET name = ?, scope = ?, mode = ?, keywords = ?, patterns = ?, severity = ?, priority = ?, case_sensitive = ?
 WHERE id = ?`),
-		p.Name, p.Scope, string(p.Mode), string(kw), string(patterns), string(p.Severity), p.Priority, id,
+		p.Name, p.Scope, string(p.Mode), string(kw), string(patterns), string(p.Severity), p.Priority, caseSens, id,
 	)
 	if err != nil {
 		return Policy{}, err
@@ -405,6 +555,10 @@ func (s *policyStore) deleteForOrg(id, orgID string) error {
 	return nil
 }
 
+func (s *policyStore) countForOrg(orgID string) int {
+	return len(s.listForOrg(orgID))
+}
+
 func scanPolicy(rows *sql.Rows) (Policy, error) {
 	var p Policy
 	var mode string
@@ -413,8 +567,9 @@ func scanPolicy(rows *sql.Rows) (Policy, error) {
 	var severity sql.NullString
 	var priority sql.NullInt64
 	var orgID sql.NullString
+	var caseSensitive sql.NullInt64
 	if err := rows.Scan(
-		&p.ID, &p.Name, &p.Scope, &mode, &keywordsRaw, &patternsRaw, &severity, &priority, &orgID,
+		&p.ID, &p.Name, &p.Scope, &mode, &keywordsRaw, &patternsRaw, &severity, &priority, &orgID, &caseSensitive,
 	); err != nil {
 		return Policy{}, err
 	}
@@ -434,6 +589,9 @@ func scanPolicy(rows *sql.Rows) (Policy, error) {
 	}
 	if orgID.Valid {
 		p.OrgID = orgID.String
+	}
+	if caseSensitive.Valid && caseSensitive.Int64 != 0 {
+		p.CaseSensitive = true
 	}
 	return p, nil
 }
@@ -469,6 +627,7 @@ type EvaluationResult struct {
 	Status          string   `json:"status"`
 	MatchedPolicies []string `json:"matched_policies,omitempty"`
 	Note            string   `json:"note,omitempty"`
+	Detectors       []string `json:"detectors,omitempty"`
 }
 
 func severityRank(s PolicySeverity) int {
@@ -504,17 +663,19 @@ func evaluateAgainstPolicies(prompt, toolName string) EvaluationResult {
 }
 
 func evaluateAgainstPoliciesForOrg(prompt, toolName, orgID string) EvaluationResult {
-	lowerPrompt := strings.ToLower(prompt)
 	lowerTool := strings.ToLower(strings.TrimSpace(toolName))
 
 	var enforceMatches []Policy
 	var monitorMatches []Policy
 
+	// Built-in secret detectors always run (org-agnostic, enforce).
+	enforceMatches = append(enforceMatches, runBuiltInDetectors(prompt)...)
+
 	for _, p := range policies.listForOrg(orgID) {
 		if !policyMatchesScope(p.Scope, lowerTool) {
 			continue
 		}
-		if !policyMatchesContent(p.Keywords, p.Patterns, lowerPrompt) {
+		if !policyMatchesContent(p, prompt) {
 			continue
 		}
 		switch p.Mode {
@@ -529,15 +690,23 @@ func evaluateAgainstPoliciesForOrg(prompt, toolName, orgID string) EvaluationRes
 		sortMatchedPolicies(enforceMatches)
 		ids := make([]string, len(enforceMatches))
 		names := make([]string, len(enforceMatches))
+		detectors := make([]string, 0)
 		for i, p := range enforceMatches {
 			ids[i] = p.ID
 			names[i] = p.Name
+			if strings.HasPrefix(p.ID, "det_") {
+				detectors = append(detectors, p.ID)
+			}
 		}
-		return EvaluationResult{
+		res := EvaluationResult{
 			Status:          "blocked",
 			MatchedPolicies: ids,
-			Note:            fmt.Sprintf("blocked by enforce policy: %s", strings.Join(names, ", ")),
+			Note:            patternMatchNote(names),
 		}
+		if len(detectors) > 0 {
+			res.Detectors = detectors
+		}
+		return res
 	}
 	if len(monitorMatches) > 0 {
 		sortMatchedPolicies(monitorMatches)
@@ -589,21 +758,62 @@ func policyMatchesScope(scope, toolName string) bool {
 	return false
 }
 
-// policyMatchesContent returns true if any keyword OR pattern substring matches.
-func policyMatchesContent(keywords, patterns []string, lowerPrompt string) bool {
-	if policyMatchesKeywords(keywords, lowerPrompt) {
+// policyMatchesContent returns true if any keyword OR pattern matches the prompt.
+func policyMatchesContent(p Policy, prompt string) bool {
+	if policyMatchesKeywords(p.Keywords, prompt, p.CaseSensitive) {
 		return true
 	}
-	return policyMatchesKeywords(patterns, lowerPrompt)
+	return policyMatchesPatterns(p.Patterns, prompt, p.CaseSensitive)
 }
 
-func policyMatchesKeywords(keywords []string, lowerPrompt string) bool {
+func policyMatchesKeywords(keywords []string, prompt string, caseSensitive bool) bool {
 	if len(keywords) == 0 {
 		return false
 	}
+	haystack := prompt
+	if !caseSensitive {
+		haystack = strings.ToLower(prompt)
+	}
 	for _, kw := range keywords {
-		kw = strings.ToLower(strings.TrimSpace(kw))
-		if kw != "" && strings.Contains(lowerPrompt, kw) {
+		kw = strings.TrimSpace(kw)
+		if kw == "" {
+			continue
+		}
+		needle := kw
+		if !caseSensitive {
+			needle = strings.ToLower(kw)
+		}
+		if strings.Contains(haystack, needle) {
+			return true
+		}
+	}
+	return false
+}
+
+func policyMatchesPatterns(patterns []string, prompt string, caseSensitive bool) bool {
+	if len(patterns) == 0 {
+		return false
+	}
+	haystack := prompt
+	if !caseSensitive {
+		haystack = strings.ToLower(prompt)
+	}
+	for _, raw := range patterns {
+		re, literal, ok := compilePattern(raw, caseSensitive)
+		if !ok {
+			continue
+		}
+		if re != nil {
+			if re.MatchString(prompt) {
+				return true
+			}
+			continue
+		}
+		needle := literal
+		if !caseSensitive {
+			needle = strings.ToLower(literal)
+		}
+		if needle != "" && strings.Contains(haystack, needle) {
 			return true
 		}
 	}

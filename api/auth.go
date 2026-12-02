@@ -2,7 +2,6 @@ package main
 
 import (
 	"log"
-	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -62,12 +61,12 @@ func APIKeyAuth() gin.HandlerFunc {
 		// Key table takes precedence when it has entries.
 		if activeKeys > 0 {
 			if provided == "" {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+				writeUnauthorized(c)
 				return
 			}
 			rec, ok := keyStore.Lookup(provided)
 			if !ok {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+				writeUnauthorized(c)
 				return
 			}
 			c.Set(ctxOrgID, rec.OrgID)
@@ -79,7 +78,7 @@ func APIKeyAuth() gin.HandlerFunc {
 		// Legacy single shared key → org "default".
 		if master != "" {
 			if provided == "" || provided != master {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+				writeUnauthorized(c)
 				return
 			}
 			c.Set(ctxOrgID, defaultOrgID)

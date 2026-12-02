@@ -66,7 +66,13 @@ Ask a broker what is reasonable for a pre-seed SaaS MVP; pilots may proceed with
 | `docs/legal/DPA.md` | B2B processing addendum template |
 | `docs/BILLING.md` | Stripe Checkout setup |
 | `docs/PILOT.md` | One-page pilot offer to send to companies |
+| `docs/gtm/PLAYBOOK.md` | Weekly client-acquisition operating system |
+| `docs/gtm/ICP.md` | Ideal customer profile + disqualify list |
+| `docs/gtm/OFFER.md` | Design-partner pilot offer (14-day trade → Pro) |
+| `docs/USE_CASES.md` | Agency / SMB / internal pitch framing |
+| `docs/landing.md` | External marketing page outline |
 | Dashboard `/pricing` | Free / Pro / Business marketing tiers |
+| Full index | [`README.md`](README.md) |
 
 ---
 

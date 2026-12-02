@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { Activity, ShieldAlert, ShieldCheck, type LucideIcon } from 'lucide-react'
-import { fetchAuditLogs } from '@/lib/audit-data'
-import { fetchPolicies } from '@/lib/api'
+import type { StatsSource } from '@/lib/api'
+import { emptySeries, fetchGatewayStats } from '@/lib/stats'
 import { cn } from '@/lib/utils'
 
 type Metric = {
@@ -21,25 +21,25 @@ const toneBar = {
   destructive: 'bg-destructive',
 }
 
-function formatCount(n: number): string {
-  return n.toLocaleString('en-US')
+const sourceCaption: Record<StatsSource, string> = {
+  stats: 'live from /v1/stats',
+  metrics: 'live from /metrics',
+  logs: 'derived from audit log',
 }
 
-function sparkBars(seed: number, count = 12): number[] {
-  const bars: number[] = []
-  let x = Math.max(1, seed)
-  for (let i = 0; i < count; i++) {
-    x = (x * 1103515245 + 12345) & 0x7fffffff
-    bars.push(35 + (x % 55))
-  }
-  return bars
+function formatCount(n: number): string {
+  return n.toLocaleString('en-US')
 }
 
 export function MetricCards() {
   const [interceptions, setInterceptions] = useState<number | null>(null)
   const [blocked, setBlocked] = useState<number | null>(null)
   const [activePolicies, setActivePolicies] = useState<number | null>(null)
+  const [source, setSource] = useState<StatsSource>('logs')
+  const [interceptionSeries, setInterceptionSeries] = useState<number[]>(emptySeries())
+  const [blockedSeries, setBlockedSeries] = useState<number[]>(emptySeries())
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -47,34 +47,43 @@ export function MetricCards() {
     async function load() {
       setError(null)
       try {
-        const [logs, policies] = await Promise.all([
-          fetchAuditLogs(controller.signal),
-          fetchPolicies(controller.signal),
-        ])
+        const stats = await fetchGatewayStats(controller.signal)
         if (controller.signal.aborted) return
-        setInterceptions(logs.length)
-        setBlocked(logs.filter((e) => e.status === 'Blocked').length)
-        setActivePolicies(policies.length)
+        setInterceptions(stats.interceptions)
+        setBlocked(stats.blocked)
+        setActivePolicies(stats.activePolicies)
+        setSource(stats.source)
+        setInterceptionSeries(stats.interceptionSeries)
+        setBlockedSeries(stats.blockedSeries)
+        setReady(true)
       } catch (err) {
         if (controller.signal.aborted) return
         setInterceptions(null)
         setBlocked(null)
         setActivePolicies(null)
         setError(err instanceof Error ? err.message : 'Failed to load metrics')
+        setReady(true)
       }
     }
 
-    load()
+    void load()
     return () => controller.abort()
   }, [])
+
+  const policyBars =
+    activePolicies === null || activePolicies === 0
+      ? emptySeries()
+      : Array.from({ length: 12 }, (_, i) =>
+          i < Math.min(12, activePolicies) ? 40 + ((i * 17) % 50) : 8,
+        )
 
   const metrics: Metric[] = [
     {
       label: 'Total Interceptions',
       value: interceptions === null ? '—' : formatCount(interceptions),
-      caption: 'from live audit log',
+      caption: sourceCaption[source],
       icon: Activity,
-      bars: sparkBars(interceptions ?? 1),
+      bars: interceptionSeries,
       tone: 'brand',
     },
     {
@@ -82,15 +91,16 @@ export function MetricCards() {
       value: activePolicies === null ? '—' : formatCount(activePolicies),
       caption: 'loaded from API',
       icon: ShieldCheck,
-      bars: sparkBars((activePolicies ?? 1) * 17),
+      bars: policyBars,
       tone: 'success',
     },
     {
       label: 'Threats Blocked',
       value: blocked === null ? '—' : formatCount(blocked),
-      caption: 'enforce policy matches',
+      caption:
+        source === 'logs' ? 'enforce policy matches' : sourceCaption[source],
       icon: ShieldAlert,
-      bars: sparkBars((blocked ?? 1) * 31),
+      bars: blockedSeries,
       tone: 'destructive',
     },
   ]
@@ -98,12 +108,23 @@ export function MetricCards() {
   return (
     <section aria-label="Key metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {error ? (
-        <p className="col-span-full text-sm text-destructive" role="alert">
-          {error}
-        </p>
+        <div
+          className="col-span-full flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/25 bg-destructive/10 px-4 py-3"
+          role="alert"
+        >
+          <p className="text-sm text-destructive">{error}</p>
+        </div>
       ) : null}
-      {metrics.map(({ label, value, caption, icon: Icon, bars, tone }) => (
-        <article key={label} className="rounded-lg border border-border bg-card p-5">
+      {metrics.map(({ label, value, caption, icon: Icon, bars, tone }, index) => (
+        <article
+          key={label}
+          className="ag-enter relative overflow-hidden rounded-lg border border-border bg-card p-5"
+          style={{ animationDelay: ready ? `${index * 70}ms` : undefined }}
+        >
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-border to-transparent"
+            aria-hidden="true"
+          />
           <div className="flex items-center justify-between">
             <h3 className="text-sm text-muted-foreground">{label}</h3>
             <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -116,8 +137,16 @@ export function MetricCards() {
             {bars.map((h, i) => (
               <span
                 key={i}
-                className={cn('flex-1 rounded-sm', toneBar[tone], i === bars.length - 1 ? 'opacity-100' : 'opacity-30')}
-                style={{ height: `${h}%` }}
+                className={cn(
+                  'ag-spark flex-1 rounded-sm origin-bottom',
+                  toneBar[tone],
+                  i === bars.length - 1 ? 'opacity-100' : 'opacity-35',
+                )}
+                style={{
+                  height: `${Math.max(h, h === 0 ? 4 : h)}%`,
+                  animationDelay: `${index * 70 + i * 35}ms`,
+                  opacity: h === 0 ? 0.12 : undefined,
+                }}
               />
             ))}
           </div>

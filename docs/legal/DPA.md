@@ -76,3 +76,5 @@ If there is a conflict between this DPA and the Agreement regarding Processing o
 | Date | ________________ | ________________ |
 
 **Note for under-18 founders:** commercial DPAs and Order Forms should be signed by a parent/guardian or by a properly formed entity with an authorized adult signatory. See `docs/FOUNDERS.md`.
+
+**Related (non-contractual):** Privacy [`PRIVACY.md`](PRIVACY.md) · Terms [`TERMS.md`](TERMS.md) · Business pilot path [`../PILOT.md`](../PILOT.md) · plan notes [`../BILLING.md`](../BILLING.md)

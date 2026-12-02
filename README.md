@@ -6,25 +6,33 @@
 [![Dashboard](https://img.shields.io/badge/dashboard-Next.js-black?logo=nextdotjs)](dashboard/)
 [![Live API](https://img.shields.io/badge/live-Render-46E3B7?logo=render)](https://agentguard-b449.onrender.com)
 
-AgentGuard is a lightweight guardrail stack for AI agents: a Go evaluation API, a Python SDK that wraps OpenAI-style calls, and a Next.js dashboard for audit logs and policy visibility.
+**Policy evaluation and audit trails for AI agents — before the model call goes out.**
 
-Live API: [https://agentguard-b449.onrender.com](https://agentguard-b449.onrender.com)
+Agents call tools and models with almost no runtime oversight. One jailbreak-style prompt, a leaked API key in chat, or an out-of-scope tool request can turn a helpful assistant into a liability. AgentGuard is the thin layer you put in front of OpenAI-style completions: evaluate → allow or block → log it so reviewers can see what happened.
 
-> **Render free-tier note:** the API may spin down after idle time. The first request after a cold start can take 30–60+ seconds.
+| | |
+|--|--|
+| **Live API** | [https://agentguard-b449.onrender.com](https://agentguard-b449.onrender.com) |
+| **Time to first block** | Under 10 minutes — [`docs/QUICKSTART.md`](docs/QUICKSTART.md) |
+| **Stack** | Go evaluate API · Python SDK · Next.js console |
 
-## Product path vs MVP
+> **Render free-tier:** the API may sleep after idle. The first request after a cold start can take 30–60+ seconds — retry `/healthz` once before assuming an outage.
 
-| | **MVP (this repo)** | **Product path** |
-|--|---------------------|------------------|
-| Goal | Prove evaluate → audit log → dashboard loop | Multi-tenant guardrails as a service |
-| Auth | Optional shared `AGENTGUARD_API_KEY` | Per-org keys, roles, SSO |
-| Policies | Keyword / scope rules on disk | Versioned policy packs, UI editing, rollouts |
-| SDK | OpenAI Chat Completions middleware | Broader LLM/tool adapters + async clients |
-| Ops | Single Render free instance | SLOs, billing, regional failover |
+---
 
-The MVP is intentionally thin so you can install the SDK, hit `/v1/evaluate`, and see a block in logs/dashboard in under ten minutes. See [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
+## Why it exists
 
-## Architecture
+Most “AI security” is a slide deck or a filter bolted on after something goes wrong. Builders shipping chatbots and internal agents need something installable today:
+
+1. **Stop** risky prompts before they reach the model  
+2. **Keep** a durable trail of allow / deny decisions  
+3. **Show** reviewers a console — not a raw log dump  
+
+AgentGuard is that loop, intentionally thin so you can prove it on staging before you talk about SSO and signed DPAs.
+
+---
+
+## How it works
 
 ```mermaid
 flowchart LR
@@ -32,7 +40,7 @@ flowchart LR
   SDK["Python SDK\nagentguard"]
   API["Go API\n/v1/evaluate"]
   Store["Audit logs +\npolicy store"]
-  Dash["Next.js dashboard"]
+  Dash["Next.js console"]
 
   App -->|"patch_openai / create"| SDK
   SDK -->|"POST evaluate"| API
@@ -40,36 +48,64 @@ flowchart LR
   Dash -->|"GET /v1/logs"| API
 ```
 
-## Monorepo layout
+| Piece | What you get |
+|-------|----------------|
+| **Evaluate API** | `POST /v1/evaluate` checks prompts against policies; every decision can land in audit logs |
+| **Python SDK** | `evaluate()`, `create()`, or `patch_openai()` — blocked calls raise `AgentGuardSecurityError` |
+| **Console** | Audit log, policies, settings, and [pricing](dashboard/app/pricing/page.tsx) in `dashboard/` |
+
+Deeper design notes: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+
+---
+
+## 60-second demo
+
+```bash
+# No pip required — day-0 pilot path
+python examples/pilot_quickstart.py
+```
+
+Benign prompt passes. Jailbreak-style prompt blocks. Confirm with:
+
+```bash
+curl https://agentguard-b449.onrender.com/v1/logs
+```
+
+Partner handoff (email → first blocked log): [`docs/gtm/ONBOARDING_CHECKLIST.md`](docs/gtm/ONBOARDING_CHECKLIST.md) · multi-case demo: [`examples/demo_evaluate.py`](examples/demo_evaluate.py)  
+Full walkthrough (SDK → curl → local API → dashboard): [`docs/QUICKSTART.md`](docs/QUICKSTART.md)
+
+---
+
+## Who it’s for
+
+| Audience | Fit |
+|----------|-----|
+| **AI / chatbot agencies** | Drop-in middleware + client-facing audit trail on OpenAI builds |
+| **SMB product teams** | Runtime guardrails without standing up a full security platform |
+| **Internal agent builders** | Staging enforcement + a paper trail before production |
+
+Narratives and pilot angles: [`docs/USE_CASES.md`](docs/USE_CASES.md) · offer template: [`docs/PILOT.md`](docs/PILOT.md)
+
+---
+
+## Monorepo
 
 | Path | Role |
 |------|------|
-| `api/` | Go Gin API (`/v1/evaluate`, `/v1/logs`) + Docker / Render deploy |
-| `sdk/` | Python package `agentguard` (OpenAI middleware) — **v0.2.0** |
-| `dashboard/` | Next.js UI for audit logs, policies, settings |
-| `docs/` | Quickstart and status/health docs |
-| `examples/` | Minimal Python + curl demos |
-| `render.yaml` | Render Blueprint for the API service |
-| `.github/workflows/ci.yml` | CI for Go tests, dashboard build, SDK import/tests |
+| [`api/`](api/) | Go Gin service — evaluate, logs, policies, org API keys |
+| [`sdk/`](sdk/) | Python package `agentguard` v0.2.0 — OpenAI Chat Completions middleware |
+| [`dashboard/`](dashboard/) | Next.js console — overview, audit log, policies, settings, pricing |
+| [`docs/`](docs/) | Product docs, legal, pilot, billing — [index](docs/README.md) |
+| [`examples/`](examples/) | Minimal Python + curl demos |
+| `render.yaml` | Render Blueprint for the API |
+| `docker-compose.yml` | Local API (+ optional Postgres) |
+| `.github/workflows/ci.yml` | Go tests, dashboard build, SDK checks |
 
-## Quickstart
+---
 
-```bash
-cd sdk && pip install -e .
-export AGENTGUARD_API_URL=https://agentguard-b449.onrender.com   # optional; this is the default
-python ../examples/python_basic.py
-```
+## Local development
 
-Full walkthrough (install → env → script → dashboard): [`docs/QUICKSTART.md`](docs/QUICKSTART.md)  
-API health: [`docs/STATUS.md`](docs/STATUS.md) · curl-only demo: [`examples/curl_evaluate.sh`](examples/curl_evaluate.sh)
-
-## Prerequisites
-
-- **API:** Go 1.22+ (`go version`). From `api/`, run `go mod tidy` after cloning if `go.sum` is missing or stale.
-- **SDK:** Python 3.9+ and pip
-- **Dashboard:** Node.js 20+ and [pnpm](https://pnpm.io)
-
-## Local run
+**Prerequisites:** Go 1.22+ · Python 3.9+ · Node.js 20+ · [pnpm](https://pnpm.io)
 
 ### API
 
@@ -77,22 +113,24 @@ API health: [`docs/STATUS.md`](docs/STATUS.md) · curl-only demo: [`examples/cur
 cd api
 go mod tidy
 go run .
+# http://localhost:8080 — SQLite by default
 ```
 
-Defaults to port `8080`. Optional env vars: `PORT`, `AGENTGUARD_API_KEY` (see [`api/README.md`](api/README.md)).
+Or Compose from the repo root (`cp .env.example .env`):
+
+```bash
+docker compose up --build
+# Postgres: set DATABASE_URL in .env, then docker compose --profile postgres up --build
+```
+
+Env examples: [`.env.example`](.env.example), [`api/.env.example`](api/.env.example). Ops: [`api/README.md`](api/README.md).
 
 ### SDK
 
 ```bash
 cd sdk
 pip install -e .
-```
-
-Point at a local or remote API with `AGENTGUARD_API_URL` (defaults to the live Render URL). Then use `agentguard.patch_openai()` / `evaluate` from your app.
-
-```bash
-# optional smoke check
-python -c "import agentguard; print(agentguard.__all__)"
+export AGENTGUARD_API_URL=http://localhost:8080   # or leave unset for the live Render URL
 ```
 
 ### Dashboard
@@ -103,32 +141,87 @@ pnpm install
 pnpm dev
 ```
 
-Open the URL Next.js prints (usually `http://localhost:3000`). Production deploy notes: [`dashboard/DEPLOY.md`](dashboard/DEPLOY.md).
+Open the URL Next.js prints (usually `http://localhost:3000`). Deploy notes: [`dashboard/DEPLOY.md`](dashboard/DEPLOY.md).
+
+**Makefile helpers** (if you have `make`):
+
+```bash
+make api            # go run in api/
+make dashboard-dev  # pnpm install + pnpm dev
+make sdk-test       # pip install -e sdk + pytest/import check
+```
+
+---
+
+## MVP today vs product path
+
+| | **MVP (this repo)** | **Product path** |
+|--|---------------------|------------------|
+| Goal | Prove evaluate → audit → console | Multi-tenant guardrails as a service |
+| Auth | Shared key and/or per-org hashed API keys | Roles, SSO |
+| Policies | Keyword / scope rules in the DB | Versioned packs, UI editing, staged rollouts |
+| SDK | OpenAI Chat Completions middleware | Broader LLM / tool adapters |
+| Ops | Single Render instance (cold starts OK) | Paid hosting, SLOs, billing |
+
+Honest about the thin cut so demos stay honest. Roadmap pressure comes from real pilots, not feature theater.
+
+---
+
+## Pricing & pilots
+
+Marketing tiers live on the console **Pricing** page (`dashboard/` → `/pricing`):
+
+| Tier | Intent |
+|------|--------|
+| **Free** | Community / staging smoke tests |
+| **Pro** | Dedicated keys, longer retention — Stripe Checkout when wired ([`docs/BILLING.md`](docs/BILLING.md)) |
+| **Business** | Custom / procurement — start from [`docs/PILOT.md`](docs/PILOT.md) |
+
+---
+
+## Legal & trust
+
+| Doc | Purpose |
+|-----|---------|
+| [`docs/legal/TERMS.md`](docs/legal/TERMS.md) | Terms of Service |
+| [`docs/legal/PRIVACY.md`](docs/legal/PRIVACY.md) | Privacy Policy |
+| [`docs/legal/DPA.md`](docs/legal/DPA.md) | B2B data processing addendum template |
+| [`docs/FOUNDERS.md`](docs/FOUNDERS.md) | Entity / under-18 founder checklist |
+
+Templates, not counsel. Review before production customers.
+
+---
 
 ## Deploy
 
-- **API:** Docker via Render (`render.yaml`, root dir `api`). See [`api/README.md`](api/README.md).
-- **Dashboard:** Vercel with root directory `dashboard` — full steps in [`dashboard/DEPLOY.md`](dashboard/DEPLOY.md).
+- **API** — Docker on Render (`render.yaml`, root `api/`). See [`api/README.md`](api/README.md).
+- **Dashboard** — Vercel, root directory `dashboard`. See [`dashboard/DEPLOY.md`](dashboard/DEPLOY.md).
 
-## Publish the Python SDK (maintainers)
+Health checks: [`docs/STATUS.md`](docs/STATUS.md)
 
-From `sdk/` after bumping the version in `pyproject.toml`:
+---
+
+## Docs map
+
+| Doc | Start here if… |
+|-----|----------------|
+| [`docs/QUICKSTART.md`](docs/QUICKSTART.md) | You want a blocked event in under 10 minutes |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | You need the system design |
+| [`docs/USE_CASES.md`](docs/USE_CASES.md) | You’re pitching agencies or SMBs |
+| [`docs/landing.md`](docs/landing.md) | You’re drafting a marketing site |
+| [`docs/README.md`](docs/README.md) | You want the full documentation index |
+
+Outreach lists and grant packets live under [`docs/outreach/`](docs/outreach/) and [`docs/grants/`](docs/grants/) — operational, not required for the product story.
+
+---
+
+## Maintainers
+
+Publish the Python SDK from `sdk/` after bumping `pyproject.toml`:
 
 ```bash
 pip install build twine
 python -m build
 twine check dist/*
 # twine upload dist/*   # when ready for PyPI
-```
-
-## CI / Makefile helpers
-
-GitHub Actions runs Go tests, `pnpm build` for the dashboard, and a Python install + pytest-or-import check for the SDK.
-
-If you have `make`:
-
-```bash
-make api            # go run in api/
-make dashboard-dev  # pnpm install + pnpm dev
-make sdk-test       # pip install -e sdk + pytest/import check
 ```
